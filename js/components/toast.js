@@ -5,7 +5,7 @@
 // =====================================================================
 
 import { cloneTemplate } from './templates.js';
-import { $, setText } from '../utils/dom.js';
+import { $, setText, safeUrl } from '../utils/dom.js';
 
 const MAX_TOASTS = 3;
 
@@ -25,11 +25,12 @@ export function showToast(message, { type, linkText, linkHref, duration } = {}) 
   // 링크는 있을 때만 보이고, 아니면 숨김 (템플릿의 hidden이 빠져도 빈 링크가 보이지 않게)
   const link = $('toast-link', el);
   if (link) {
-    const hasLink = Boolean(linkText && linkHref);
+    const href = safeUrl(linkHref); // http/https 주소만 (javascript: 같은 주소가 들어와도 링크가 되지 않게)
+    const hasLink = Boolean(linkText && href);
     link.hidden = !hasLink;
     if (hasLink) {
       link.textContent = linkText;
-      link.href = linkHref;
+      link.href = href;
     }
   }
 

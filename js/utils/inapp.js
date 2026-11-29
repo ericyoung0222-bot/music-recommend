@@ -14,7 +14,8 @@ export function detectInAppBrowser(userAgent = window.navigator.userAgent) {
 }
 
 // 기본 브라우저로 여는 주소 (카카오톡, 안드로이드만 가능 / 그 외 null)
-export function getExternalOpenUrl(kind, url = window.location.href) {
+export function getExternalOpenUrl(kind, rawUrl = window.location.href) {
+  const url = String(rawUrl).split('#')[0]; // #뒤는 버림 (intent 주소에 다른 값이 끼어들지 않게)
   if (kind === 'kakao') {
     return `kakaotalk://web/openExternal?url=${encodeURIComponent(url)}`;
   }

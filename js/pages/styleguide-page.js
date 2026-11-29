@@ -7,7 +7,7 @@ import { initLayout, renderHeaderUser } from '../layout.js';
 import { $, setText, setState } from '../utils/dom.js';
 import { makeTrackKey } from '../utils/track-key.js';
 import { cloneTemplate } from '../components/templates.js';
-import { renderTrackCard, getRatingSlot, setCardAdded } from '../components/track-card.js?v=20261127a';
+import { renderTrackCard, getRatingSlot, setCardAdded } from '../components/track-card.js?v=20261129a';
 import { showAddedHud } from '../components/added-hud.js';
 import { renderSuggestion } from '../components/suggestion.js';
 import { renderChip } from '../components/chip.js';

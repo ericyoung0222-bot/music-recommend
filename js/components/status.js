@@ -5,7 +5,7 @@
 // =====================================================================
 
 import { cloneTemplate } from './templates.js';
-import { $, setText } from '../utils/dom.js';
+import { $, setText, safeUrl } from '../utils/dom.js';
 
 const STATE_CLASSES = ['is-loading', 'is-empty', 'is-error'];
 
@@ -29,11 +29,12 @@ export function showStatus(slot, { type, message, linkText, linkHref, onRetry } 
   // (템플릿의 hidden 속성이 디자인 수정 중 빠져도 빈 링크나 눌러도 안 되는 버튼이 보이지 않게)
   const link = $('status-link', el);
   if (link) {
-    const hasLink = Boolean(linkText && linkHref);
+    const href = safeUrl(linkHref); // http/https 주소만 (javascript: 같은 주소가 들어와도 링크가 되지 않게)
+    const hasLink = Boolean(linkText && href);
     link.hidden = !hasLink;
     if (hasLink) {
       link.textContent = linkText;
-      link.href = linkHref;
+      link.href = href;
     }
   }
 

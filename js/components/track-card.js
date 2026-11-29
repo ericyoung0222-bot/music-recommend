@@ -39,9 +39,9 @@ export function renderTrackCard(track, { onAdd, onRemove, meta } = {}) {
   const metaEl = setText(card, 'card-meta', meta || '');
   if (metaEl) metaEl.hidden = !meta;
 
-  const lastfmLink = setLink(card, 'card-lastfm-link', track.url);
+  const lastfmLink = setLink(card, 'card-lastfm-link', track.url, { hosts: ['www.last.fm', 'last.fm'] });
   lastfmLink?.setAttribute('aria-label', `${track.title} Last.fm에서 보기 (새 창)`);
-  const youtubeLink = setLink(card, 'card-youtube-link', youtubeSearchUrl(track));
+  const youtubeLink = setLink(card, 'card-youtube-link', youtubeSearchUrl(track), { hosts: ['www.youtube.com'] });
   youtubeLink?.setAttribute('aria-label', `${track.title} 유튜브에서 찾기 (새 창)`);
 
   bindButton(card, 'card-add', onAdd, track, `${track.title} 플레이리스트에 추가`);

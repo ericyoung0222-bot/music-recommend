@@ -49,13 +49,18 @@ export function normalizeName(name) {
   return clean;
 }
 
+// 화면에 보여 줄 수 있는 곡만 남김 (보안 규칙은 마지막 곡만 검사하므로, 직접 API로 넣은 이상한 값에
+// 화면이 멈추지 않게 읽을 때와 다시 저장할 때 모두 같은 기준으로 거름)
+const isTrack = (t) => Boolean(t) && typeof t.key === 'string';
+const readTracks = (data) => (Array.isArray(data?.tracks) ? data.tracks.filter(isTrack) : []);
+
 // Firestore 문서 → 화면에서 쓰기 쉬운 객체
 function fromSnapshot(snapshot) {
   const data = snapshot.data();
   return {
     id: snapshot.id,
     name: data.name ?? '',
-    tracks: Array.isArray(data.tracks) ? data.tracks : [],
+    tracks: readTracks(data),
     createdAt: data.createdAt?.toDate?.() ?? null,
     updatedAt: data.updatedAt?.toDate?.() ?? null,
   };
@@ -142,7 +147,7 @@ export async function addTrackToPlaylist(uid, playlistId, track) {
     const snapshot = await transaction.get(ref);
     if (!snapshot.exists()) throw new PlaylistError('플레이리스트를 찾을 수 없어요.', 'not-found');
 
-    const tracks = Array.isArray(snapshot.data().tracks) ? snapshot.data().tracks : [];
+    const tracks = readTracks(snapshot.data());
     if (tracks.some((t) => t.key === item.key)) {
       throw new PlaylistError('이미 이 플레이리스트에 있는 곡이에요.', 'duplicate');
     }
@@ -161,7 +166,7 @@ export async function removeTrackFromPlaylist(uid, playlistId, trackKey) {
   return runTransaction(db, async (transaction) => {
     const snapshot = await transaction.get(ref);
     if (!snapshot.exists()) throw new PlaylistError('플레이리스트를 찾을 수 없어요.', 'not-found');
-    const tracks = (snapshot.data().tracks || []).filter((t) => t.key !== trackKey);
+    const tracks = readTracks(snapshot.data()).filter((t) => t.key !== trackKey);
     transaction.update(ref, { tracks, updatedAt: serverTimestamp() });
     return tracks;
   });

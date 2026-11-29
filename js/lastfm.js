@@ -90,7 +90,7 @@ async function callApi(method, params) {
   const cacheKey = `${CACHE_PREFIX}${method}?${new URLSearchParams(sorted)}`;
 
   const cached = readCache(cacheKey);
-  if (cached) return cached;
+  if (cached && typeof cached === 'object') return cached; // 저장소 값이 이상하면 무시하고 다시 요청
   if (inFlight.has(cacheKey)) return inFlight.get(cacheKey);
 
   const query = new URLSearchParams({ method, ...params, api_key: LASTFM_API_KEY, format: 'json' });
@@ -148,7 +148,7 @@ export function pickImage(images) {
   for (const size of order) {
     const found = list.find((img) => img?.size === size);
     const url = found?.['#text'];
-    if (url && !url.includes(PLACEHOLDER_IMAGE_ID)) return url;
+    if (typeof url === 'string' && url && !url.includes(PLACEHOLDER_IMAGE_ID)) return url;
   }
   return '';
 }

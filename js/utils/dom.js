@@ -56,11 +56,20 @@ export function safeUrl(url, fallback = '') {
   }
 }
 
-// 링크 주소 넣기 (안전하지 않은 주소면 링크를 숨김)
-export function setLink(root, name, url) {
+// https이고 정해진 호스트일 때만 허용 (예: "Last.fm" 링크가 다른 사이트를 가리키지 않게)
+export function safeHostUrl(url, hosts, fallback = '') {
+  const href = safeUrl(url);
+  if (!href) return fallback;
+  const parsed = new URL(href);
+  const allowed = parsed.protocol === 'https:' && !parsed.username && !parsed.password && hosts.includes(parsed.hostname);
+  return allowed ? parsed.href : fallback;
+}
+
+// 링크 주소 넣기 (안전하지 않은 주소면 링크를 숨김). hosts를 주면 그 호스트의 https 주소만 허용
+export function setLink(root, name, url, { hosts } = {}) {
   const el = $(name, root);
   if (!el) return null;
-  const href = safeUrl(url);
+  const href = hosts ? safeHostUrl(url, hosts) : safeUrl(url);
   el.hidden = !href;
   if (href) el.href = href;
   return el;

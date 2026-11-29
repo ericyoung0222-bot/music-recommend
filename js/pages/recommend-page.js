@@ -17,7 +17,7 @@ import { showToast } from '../components/toast.js';
 import { renderSuggestion, bindSuggestionList } from '../components/suggestion.js?v=20261123c';
 import { renderChip } from '../components/chip.js';
 // ?v=: 새 기능(setCardAdded)을 쓰므로 폰에 남은 옛 파일 대신 새 파일을 받게 함
-import { renderTrackCard, getRatingSlot, setCardAdded } from '../components/track-card.js?v=20261127a';
+import { renderTrackCard, getRatingSlot, setCardAdded } from '../components/track-card.js?v=20261129a';
 import { makeTrackKey } from '../utils/track-key.js';
 
 const MIN_SEEDS = 3;
@@ -54,7 +54,15 @@ function loadSeeds() {
     if (!Array.isArray(list)) return [];
     return list
       .filter((s) => s && typeof s.key === 'string' && typeof s.title === 'string' && typeof s.artist === 'string')
-      .slice(0, MAX_SEEDS);
+      .slice(0, MAX_SEEDS)
+      // 저장소 값은 믿지 않고 필요한 글자만 다시 담음
+      .map((s) => ({
+        key: s.key.slice(0, 500),
+        title: s.title.slice(0, 200),
+        artist: s.artist.slice(0, 200),
+        image: typeof s.image === 'string' ? s.image : '',
+        url: typeof s.url === 'string' ? s.url : '',
+      }));
   } catch {
     return [];
   }
