@@ -29,7 +29,7 @@
 | 음악 데이터 | [Last.fm API](https://www.last.fm/api) (`track.search`, `track.getSimilar`, `artist.getSimilar`, `artist.getTopTracks`, `track.getInfo`) |
 | 로그인 | Firebase Authentication — 구글 로그인 (`signInWithPopup`) |
 | DB | Cloud Firestore |
-| Firebase SDK | 공식 CDN(gstatic) 모듈 **13.4.0** — `js/firebase.js` 한 곳에서만 import |
+| Firebase SDK | 공식 CDN(gstatic) 모듈 **13.4.0** — `js/firebase.js` 한 곳에서만 import. 파일 해시를 고정해 두어(SRI) 버전을 바꿀 때는 모든 HTML의 import map과 CSP도 함께 바꿔야 함 (`tests/sri.check.mjs` 맨 위 설명) |
 | 배포 | GitHub Pages |
 
 ## 폴더 구조

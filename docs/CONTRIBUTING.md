@@ -92,7 +92,7 @@
 | `css/pages/*.css` | 페이지별 모양 (예: `css/pages/home.css`) |
 | `assets/` | 로고, 기본 앨범 이미지, 파비콘. **파일 이름은 그대로 두고** 내용만 바꿉니다. |
 | 각 페이지 `*.html` | **class 이름**과 화면에 보이는 **문구** |
-| `partials/header.html`, `partials/footer.html`, `partials/templates.html` | **class 이름**, **문구**, 태그 구조 (단, `data-js`, `data-page`, `data-template`, `data-score`가 붙은 요소는 지우지 않기) |
+| `partials/header.html`, `partials/footer.html`, `partials/templates.html` | **class 이름**, **문구**, 태그 구조 (단, `data-js`, `data-page`, `data-template`, `data-score`가 붙은 요소는 지우지 않기. `<script>`, `<style>`, `<link>`, `<meta>`, `<iframe>` 태그와 `onclick=` 같은 속성은 넣을 수 없고, 주석(`<!-- -->`) 안에도 그런 글자를 적지 마세요 — 사이트와 자동 검사가 이 파일을 통째로 거부합니다) |
 
 ### 건드리면 안 되는 것
 
@@ -105,6 +105,8 @@
 | `firestore.rules` | 데이터베이스 보안 규칙 |
 | `serve.json` | 로컬 서버 설정 |
 | `.nojekyll` | GitHub Pages 배포에 필요한 빈 파일 (지우면 사이트가 깨질 수 있음) |
+| 모든 페이지 `<head>`의 `<meta http-equiv="Content-Security-Policy" …>` 줄, `<script type="importmap">…</script>` 줄, `<script src="js/boot.js"></script>` 줄 | 보안 설정입니다. 특히 importmap 줄은 **띄어쓰기·줄바꿈 하나만 바뀌어도** 자동 검사가 실패합니다. VS Code의 "문서 서식(Format Document)"이나 저장할 때 자동 서식(Prettier)이 이 줄을 바꿀 수 있으니, HTML 파일에는 자동 서식을 쓰지 마세요. |
+| `css/base.css`의 `html.is-framed …` 규칙 | 다른 사이트가 우리 페이지를 몰래 끼워 넣는 것을 막는 규칙입니다. |
 | `.gitignore`, `.gitattributes`, `.github/` | 프로젝트 설정 파일 |
 
 ### 웬만하면 그대로 두는 것
@@ -306,6 +308,10 @@ PR을 올리면 GitHub가 몇십 초 동안 **자동 검사**를 돌립니다. �
   - `data-js="status-retry"에 hidden이 빠졌어요` → 그 태그의 `hidden` 을 다시 넣어 주세요.
   - `<div style="..."> (CSP가 막음 → class와 CSS로)` → `style=""` 대신 class를 만들고 CSS 파일에 써 주세요.
   - `[hidden] 규칙이 없거나 바뀌었어요` → `css/base.css`의 `[hidden] { display: none !important; }` 를 되돌려 주세요.
+  - `import map 내용이 CSP의 해시와 달라요` → HTML 위쪽의 `<script type="importmap">` 줄이 바뀌었어요(자동 서식 때문인 경우가 많아요). 그 줄을 원래대로 되돌려 주세요.
+  - `CSP가 느슨해졌어요` / `CSP meta는 … 앞에 있어야 해요` → `<meta http-equiv="Content-Security-Policy">` 줄을 건드렸어요. 원래대로 되돌려 주세요.
+  - `화면 조각 문제 … 넣을 수 없어요` → `partials/` 파일에 `<script>`, `<style>`, `<link>`, `onclick=` 같은 것이 들어갔어요(주석 안도 포함). 지우고, 모양은 CSS 파일에 써 주세요.
+  - `<script src="js/boot.js"></script> 줄이 없거나 바뀌었어요` → 그 줄을 원래대로 되돌려 주세요.
 - 무슨 뜻인지 모르겠으면 PR 코멘트로 물어보세요. 직접 컴퓨터에서 확인하려면 `node tests/contract.test.mjs` 를 실행하면 같은 결과가 나옵니다.
 
 ### 6-1. 리뷰 코멘트 반영하기

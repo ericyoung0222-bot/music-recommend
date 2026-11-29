@@ -44,8 +44,10 @@
 ### 1-3. XSS 방어
 
 - 곡 제목·가수·플레이리스트 이름 등 **사용자 입력과 API 응답은 모두 `textContent`로** 화면에 넣습니다(`js/utils/dom.js` `setText`). HTML로 해석되지 않으므로 `<script>`가 들어 있어도 글자로만 보입니다.
-- `innerHTML`은 우리 사이트의 고정 파일(`partials/*.html`)을 넣을 때 **한 곳만** 씁니다(`js/layout.js`).
-- 링크 주소는 `http:`/`https:`만 허용합니다(`js/utils/dom.js` `safeUrl`). `javascript:` 같은 주소는 링크를 숨깁니다.
+- 글자를 HTML로 바꾸는 곳은 **두 곳뿐**입니다: 헤더·푸터를 넣는 `innerHTML`(`js/layout.js`)과 템플릿 파일을 읽는 `DOMParser`(`js/components/templates.js`). 둘 다 `js/utils/trusted-html.js`의 **Trusted Types 정책**(`gokchatgi-partials`)이 같은 출처의 고정 파일 3개(`partials/header.html`·`footer.html`·`templates.html`)를 받아 검사한 결과만 넣을 수 있습니다. (검사 규칙 `js/utils/partial-guard.js`는 살균기가 아니라 파일이 바뀐 것을 알아채는 장치입니다.)
+- **Trusted Types 강제**: CSP의 `require-trusted-types-for 'script'` 때문에, 그 밖의 코드가 `innerHTML`·`document.write`·`DOMParser`·`script.src` 등에 일반 글자를 넣으면 브라우저가 오류를 내고 막습니다. 즉 누군가 실수로 위험한 코드를 추가해도 DOM XSS가 되지 않습니다. (Chrome/Edge 83+, Safari 26+, Firefox 148+. 그보다 옛 브라우저에서는 위의 검사와 PR 자동 검사의 "위험 코드 금지"만 적용됩니다.)
+- 링크 주소는 `http:`/`https:`만 허용합니다(`js/utils/dom.js` `safeUrl`). `javascript:` 같은 주소는 링크를 숨깁니다. 곡 카드의 "Last.fm"·"YouTube" 링크는 그 사이트의 https 주소일 때만 보입니다(`safeHostUrl`) — API 응답이나 저장된 값이 조작돼도 다른 사이트로 보내지 않습니다.
+- 저장소(sessionStorage)에서 읽은 값과 캐시된 API 응답은 모양을 확인하고 필요한 글자만 다시 담아 씁니다.
 - 컴포넌트 HTML은 `partials/templates.html`의 `<template>`을 복사해 쓰므로, JS 안에서 HTML 문자열을 이어 붙이지 않습니다.
 
 ### 1-4. 로그인 후 이동 주소 검사 (열린 리다이렉트 방지)
@@ -56,17 +58,22 @@
 
 | 지시어 | 허용한 출처 | 이유 |
 |---|---|---|
-| `default-src` | `'self'` | 기본은 우리 사이트만 |
-| `script-src` | `'self'`, `https://www.gstatic.com`, `https://apis.google.com` | 우리 JS, Firebase SDK(CDN), 구글 로그인 팝업용 스크립트 |
-| `connect-src` | `'self'`, `https://ws.audioscrobbler.com`, `https://*.googleapis.com`, `https://my-friend-claude.firebaseapp.com` | Last.fm API, Firebase 인증·Firestore API |
+| `default-src` | `'none'` | **기본은 전부 차단**하고, 필요한 것만 아래에서 하나씩 허용 |
+| `script-src` | `'self'`, `'sha256-…'`, `https://www.gstatic.com/firebasejs/13.4.0/`, `https://apis.google.com/js/api.js`, `https://apis.google.com/_/scs/abc-static/_/js/` | 우리 JS, import map(아래 1-10)의 해시, Firebase SDK, 구글 로그인 스크립트. **호스트 전체가 아니라 경로까지** 지정 — `www.gstatic.com`·`apis.google.com`에는 CSP 우회에 쓰이는 다른 스크립트(AngularJS, 콜백 주소)가 있기 때문 |
+| `script-src-attr`, `style-src-attr` | `'none'` | `onclick=`, `style=` 같은 인라인 속성 차단 |
+| `connect-src` | `'self'`, `https://ws.audioscrobbler.com/2.0/`, `https://identitytoolkit.googleapis.com`, `https://securetoken.googleapis.com`, `https://firestore.googleapis.com` | Last.fm API, Firebase 로그인·토큰 갱신·Firestore. `*.googleapis.com` 와일드카드를 쓰지 않음 — 다른 사람의 Google 저장소로 데이터를 빼돌리는 길을 막으려고. (세 호스트는 Firebase SDK 13.4.0 소스에서 확인) |
 | `img-src` | `'self'`, `https://lastfm.freetls.fastly.net`, `https://lastfm-img.freetls.fastly.net`, `https://lh3.googleusercontent.com` | 앨범 이미지(실제 Last.fm 응답에서 확인한 도메인), 구글 프로필 사진 |
-| `frame-src` | `https://my-friend-claude.firebaseapp.com` | Firebase 로그인 보조 iframe |
-| `style-src`, `font-src` | `'self'` | 인라인 스타일 없음 |
-| `object-src` | `'none'` | 플러그인 차단 |
-| `base-uri`, `form-action` | `'self'` | `<base>` 바꿔치기, 바깥으로 폼 전송 차단 |
+| `frame-src` | `https://my-friend-claude.firebaseapp.com/__/auth/` | Firebase 로그인 보조 iframe (그 경로만) |
+| `style-src`, `font-src` | `'self'` | 인라인 스타일·외부 글꼴 없음 |
+| `object-src`, `base-uri` | `'none'` | 플러그인 차단, `<base>` 바꿔치기 차단 |
+| `form-action` | `'self'` | 바깥으로 폼 전송 차단 |
+| `require-trusted-types-for` | `'script'` | 1-3의 Trusted Types 강제 |
+| `trusted-types` | `gokchatgi-partials`, `firebase-js-sdk-policy`, `gapi#gapi`, `goog#html` | 정책을 만들 수 있는 이름 목록: 우리 것 하나, Firebase SDK 것 하나, 구글 로그인 스크립트 것 둘. 그 밖의 이름으로는 정책을 만들 수 없음 |
 
-- GitHub Pages는 응답 헤더를 바꿀 수 없어서 `<meta http-equiv>`로 넣었습니다. meta에서는 무시되는 `frame-ancestors`, `report-uri`, `sandbox`는 넣지 않았습니다.
-- 인라인 `<script>`나 `onclick=` 같은 인라인 이벤트가 하나도 없어서 `'unsafe-inline'` 없이 동작합니다.
+- GitHub Pages는 응답 헤더를 바꿀 수 없어서 `<meta http-equiv>`로 넣었습니다. meta에서는 무시되는 `frame-ancestors`, `report-uri`, `sandbox`는 넣지 않았습니다. (`frame-ancestors` 대신 1-9의 방법을 씀)
+- 인라인 `<script>`(import map 하나는 해시로 허용)나 `onclick=` 같은 인라인 이벤트가 없어서 `'unsafe-inline'`·`'unsafe-eval'` 없이 동작합니다.
+- **CSP는 PR 자동 검사가 지시어 하나하나를 고정**합니다(`tests/contract.test.mjs`의 `EXPECTED_CSP`). HTML에서 호스트를 하나 더하거나 지시어를 빼면 검사가 실패합니다.
+- 구글 로그인 스크립트 경로(`/_/scs/abc-static/_/js/`)는 구글이 정한 내부 경로입니다. 구글이 바꾸면 로그인 창이 뜨지 않으므로, `tests/sri.check.mjs`가 매주 이 경로가 그대로인지 확인합니다.
 
 ### 1-6. 외부 링크
 
@@ -85,6 +92,30 @@ Firebase 웹 API 키(`Browser key (auto created by Firebase)`)에 **HTTP 리퍼�
 - Firebase Authentication **승인된 도메인**: `ericyoung0222-bot.github.io`(배포), `localhost`(개발)
 - 로그인 방법은 구글 로그인 하나만 사용
 - `js/config.js`의 Firebase 설정값은 공개되어도 되는 값이며, 데이터 보호는 보안 규칙이 담당합니다.
+
+### 1-9. 다른 사이트의 iframe에 넣지 못하게 (클릭재킹 방어)
+
+다른 사이트가 우리 페이지를 투명한 `<iframe>`으로 깔아 놓고 클릭을 유도하는 공격(클릭재킹)을 막습니다. 보통은 `frame-ancestors` 응답 헤더로 막지만 GitHub Pages에서는 헤더를 설정할 수 없어서 스크립트로 막았습니다.
+
+- 모든 페이지가 맨 먼저 실행하는 `js/boot.js`가 "프레임 안인지"를 확인하고, 프레임 안이면 **페이지 불러오기를 멈춥니다**(`window.stop()`). 뒤에 오는 앱 코드와 Firebase가 실행되지 않고 안내 문구만 보입니다.
+- 멈추기가 안 먹는 브라우저를 대비해 `css/base.css`가 본문을 숨기고, `initLayout()`이 한 번 더 확인합니다.
+- 이 앱은 모든 동작이 JS로 이루어지므로, 공격자가 `sandbox`로 스크립트를 꺼 버리면 눌러도 아무 일도 일어나지 않습니다.
+- 로컬 개발 주소(`localhost`, `127.0.0.1`)는 예외입니다. (VS Code 내장 미리보기가 iframe을 씀)
+
+### 1-10. Firebase 파일 무결성 (SRI)
+
+Firebase SDK는 Google CDN에서 받아 옵니다. CDN의 파일이 바뀌거나 중간에서 바꿔치기되면 우리 사이트에서 남의 코드가 실행되므로, **파일의 해시(sha384)를 미리 적어 두고 다르면 브라우저가 실행을 거부**하게 했습니다.
+
+- 모든 HTML의 `<script type="importmap">` 안 `integrity` 목록에 Firebase 파일 3개의 해시가 있습니다. (ES 모듈에는 `<script integrity>`를 붙일 수 없어서 import map을 씀. Chrome/Edge 127+, Safari 18+, Firefox 138+)
+- 확인: `node tests/sri.check.mjs` — 실제 CDN 파일을 받아 해시를 비교합니다. 자동 검사가 main에 올라올 때와 매주 한 번 실행합니다.
+- Firebase 버전을 올릴 때는 해시와 CSP도 함께 바꿔야 합니다. 순서는 `tests/sri.check.mjs` 맨 위에 있습니다.
+
+### 1-11. 저장소와 자동 검사의 보안
+
+- `main`은 보호 브랜치: PR + 자동 검사 통과 + **코드 소유자(신원영) 승인**이 있어야 합쳐집니다(`.github/CODEOWNERS`). 승인 뒤에 새 커밋이 올라오면 승인이 취소됩니다.
+- 자동 검사(`tests/contract.test.mjs`)의 보안 항목: CSP 고정, import map 해시, 위험한 HTML 삽입 코드 금지, 화면 조각에 스크립트·이벤트 속성 금지, 프레임 방어 동작(`boot.js`를 실제로 실행해 확인).
+- GitHub Actions: 액션을 태그 대신 **커밋 SHA로 고정**, 토큰은 읽기 전용, 체크아웃 뒤 토큰을 남기지 않음. 새 버전은 Dependabot이 PR로 알려 줍니다.
+- GitHub 기능: 비밀 값 스캔과 push 차단, CodeQL 코드 스캔, 취약점 비공개 제보를 켰습니다.
 
 ---
 
@@ -138,6 +169,11 @@ Firebase 웹 API 키(`Browser key (auto created by Firebase)`)에 **HTTP 리퍼�
 | 플레이리스트 `tracks` 배열 **안쪽 전체**는 검사하지 못함 | 보안 규칙 언어에 반복문이 없어서 배열 원소를 하나씩 검사할 수 없음. 새로 담는 마지막 곡만 검사 | 곡을 배열 대신 하위 컬렉션(`playlists/{id}/tracks/{key}`)으로 바꾸면 곡마다 검사 가능 |
 | 두 평점 문서(내 평점 ↔ 곡별 평점)가 항상 짝이 맞는지는 규칙이 보장하지 않음 | 앱은 writeBatch로 항상 같이 쓰지만, 직접 API를 부르는 사람은 한쪽만 쓸 수 있음 | 규칙에 `getAfter()`로 짝 검사 추가 가능(쓰기마다 읽기 1회 과금) |
 | 웹 API 키 자체는 공개 | Firebase 웹 앱 구조상 정상. 리퍼러 제한과 보안 규칙으로 보호 | — |
+| **응답 헤더를 쓸 수 없음** (HSTS 설정, `frame-ancestors`, COOP, Permissions-Policy 등) | GitHub Pages는 헤더를 설정할 수 없음. 그래서 CSP는 meta로, 프레임 방어는 스크립트로 대신함 | 자체 도메인 + Cloudflare 같은 앞단을 두면 진짜 헤더를 보낼 수 있음 |
+| **포트 스캔 차단·WAF·요청 속도 제한 같은 네트워크 방어를 할 수 없음** | 서버와 방화벽이 GitHub 것이라 우리가 설정할 수 없음 | 자체 도메인 + Cloudflare(WAF, 봇 차단, 속도 제한) |
+| **같은 계정의 다른 GitHub Pages 사이트와 출처(origin)를 공유** | `ericyoung0222-bot.github.io/다른저장소/`도 같은 출처라서, 거기 올린 페이지는 우리 CSP와 무관하게 이 앱의 로그인 정보(IndexedDB)에 접근할 수 있음 | **이 계정의 다른 저장소에는 Pages를 켜지 않기.** 완전한 해결은 자체 도메인(전용 출처) |
+| SRI는 지원 브라우저에서만 강제됨. 구글 로그인 스크립트(`apis.google.com`)는 고정할 수 없음 | import map `integrity`를 모르는 옛 브라우저는 그 목록을 무시함. 구글 로그인 스크립트는 버전 없는 주소라 해시를 고정할 수 없음 | CSP가 경로를 제한하고 Trusted Types가 삽입을 막는 것으로 보완. 그 코드는 Google을 신뢰하는 부분 |
+| 배포 직후 최대 10분 동안, 방금 방문했던 사람은 새 HTML과 옛 JS가 섞일 수 있음 | GitHub Pages의 캐시(10분). 보안 설정이 바뀐 배포에서는 화면 일부가 안 뜰 수 있음 | 새로고침하면 해결. 큰 변경은 사용자가 적은 시간에 배포 |
 
 ---
 
@@ -145,8 +181,15 @@ Firebase 웹 API 키(`Browser key (auto created by Firebase)`)에 **HTTP 리퍼�
 
 - **Firebase App Check (reCAPTCHA v3)**: 우리 사이트에서 온 정상 요청인지 Google이 확인해 주는 기능. 봇이나 다른 프로그램이 Firestore를 직접 부르는 것을 막을 수 있습니다.
   - 이번에 적용하지 않은 이유: reCAPTCHA 키 발급이 필요하고, 설정을 잘못하면 정상 사용자까지 막혀 발표 직전에 사이트가 멈출 수 있음
-  - 적용 순서(나중에): ① reCAPTCHA v3 사이트 키 발급 → ② Firebase 콘솔 App Check에 등록 → ③ 코드에 `initializeAppCheck` 추가(CSP에 `https://www.google.com`, `https://www.gstatic.com/recaptcha/` 허용 필요) → ④ **모니터링 모드**로 며칠 지켜보며 정상 요청 비율 확인 → ⑤ 문제없으면 Firestore에 **적용(enforce)**
+  - 적용 순서(나중에): ① reCAPTCHA v3 사이트 키 발급 → ② Firebase 콘솔 App Check에 등록 → ③ 코드에 `initializeAppCheck` 추가(CSP `script-src`에 `https://www.google.com/recaptcha/`·`https://www.gstatic.com/recaptcha/`, `frame-src`에 `https://www.google.com/recaptcha/`, `connect-src`에 `https://content-firebaseappcheck.googleapis.com` 허용, import map에 `firebase-app-check.js` 해시 추가, `tests/contract.test.mjs`의 `EXPECTED_CSP`도 함께) → ④ **모니터링 모드**로 며칠 지켜보며 정상 요청 비율 확인 → ⑤ 문제없으면 Firestore에 **적용(enforce)**
 - 평점 짝 검사(`getAfter`) 규칙 추가
 - 플레이리스트 곡을 하위 컬렉션으로 바꿔 곡마다 검사
 - Cloud Functions로 평균을 서버에서 계산하고 곡별 평점을 비공개로 전환
+- **자체 도메인 + Cloudflare**: 전용 출처가 생기고, 진짜 응답 헤더(HSTS preload, `frame-ancestors`, COOP), WAF, 봇 차단, 요청 속도 제한을 쓸 수 있음. 옮길 때는 Firebase 승인된 도메인과 API 키 리퍼러에 새 주소를 먼저 추가해야 함
 - 과제 종료 후: Last.fm 키 폐기, Firebase 승인된 도메인에서 `localhost` 제거, API 키 리퍼러에서 `http://localhost:5173/*` 제거
+
+---
+
+## 5. 취약점 제보
+
+보안 문제를 발견하면 공개 이슈로 올리지 말고, 저장소의 **Security → Report a vulnerability**(비공개 제보)로 알려 주세요. 재현 방법과 영향을 함께 적어 주시면 확인 후 답변드립니다.
