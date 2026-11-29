@@ -89,7 +89,8 @@ Firebase 웹 API 키(`Browser key (auto created by Firebase)`)에 **HTTP 리퍼�
 
 ### 1-8. 그 밖의 설정
 
-- Firebase Authentication **승인된 도메인**: `ericyoung0222-bot.github.io`(배포), `localhost`(개발)
+- Firebase Authentication **승인된 도메인**: `music.wonnyoi.com`(배포), `localhost`(개발). 예전 주소 `ericyoung0222-bot.github.io`는 새 주소로 넘어가는 것이 확인되면 지웁니다.
+- 배포 주소는 전용 도메인 `music.wonnyoi.com`입니다. GitHub 계정에서 `wonnyoi.com`의 소유를 인증해 두어(Pages → Verified domains) 다른 사람이 이 도메인을 자기 GitHub Pages에 붙일 수 없습니다. 루트 `wonnyoi.com`과 다른 서브도메인은 서로 다른 출처라서, 거기에 다른 사이트를 올려도 이 앱의 로그인 정보에 접근할 수 없습니다.
 - 로그인 방법은 구글 로그인 하나만 사용
 - `js/config.js`의 Firebase 설정값은 공개되어도 되는 값이며, 데이터 보호는 보안 규칙이 담당합니다.
 
@@ -171,7 +172,6 @@ Firebase SDK는 Google CDN에서 받아 옵니다. CDN의 파일이 바뀌거나
 | 웹 API 키 자체는 공개 | Firebase 웹 앱 구조상 정상. 리퍼러 제한과 보안 규칙으로 보호 | — |
 | **응답 헤더를 쓸 수 없음** (HSTS 설정, `frame-ancestors`, COOP, Permissions-Policy 등) | GitHub Pages는 헤더를 설정할 수 없음. 그래서 CSP는 meta로, 프레임 방어는 스크립트로 대신함 | 자체 도메인 + Cloudflare 같은 앞단을 두면 진짜 헤더를 보낼 수 있음 |
 | **포트 스캔 차단·WAF·요청 속도 제한 같은 네트워크 방어를 할 수 없음** | 서버와 방화벽이 GitHub 것이라 우리가 설정할 수 없음 | 자체 도메인 + Cloudflare(WAF, 봇 차단, 속도 제한) |
-| **같은 계정의 다른 GitHub Pages 사이트와 출처(origin)를 공유** | `ericyoung0222-bot.github.io/다른저장소/`도 같은 출처라서, 거기 올린 페이지는 우리 CSP와 무관하게 이 앱의 로그인 정보(IndexedDB)에 접근할 수 있음 | **이 계정의 다른 저장소에는 Pages를 켜지 않기.** 완전한 해결은 자체 도메인(전용 출처) |
 | SRI는 지원 브라우저에서만 강제됨. 구글 로그인 스크립트(`apis.google.com`)는 고정할 수 없음 | import map `integrity`를 모르는 옛 브라우저는 그 목록을 무시함. 구글 로그인 스크립트는 버전 없는 주소라 해시를 고정할 수 없음 | CSP가 경로를 제한하고 Trusted Types가 삽입을 막는 것으로 보완. 그 코드는 Google을 신뢰하는 부분 |
 | 배포 직후 최대 10분 동안, 방금 방문했던 사람은 새 HTML과 옛 JS가 섞일 수 있음 | GitHub Pages의 캐시(10분). 보안 설정이 바뀐 배포에서는 화면 일부가 안 뜰 수 있음 | 새로고침하면 해결. 큰 변경은 사용자가 적은 시간에 배포 |
 

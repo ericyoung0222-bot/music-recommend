@@ -1,7 +1,7 @@
 # 발표 자료 (PRESENTATION NOTES)
 
 > 이 문서는 발표자가 **그대로 읽어도 되도록** 썼습니다. 처음 나오는 기술 용어에는 `👉` 로 한 줄 설명을 붙였습니다.
-> - 사이트: https://ericyoung0222-bot.github.io/music-recommend/
+> - 사이트: https://music.wonnyoi.com/
 > - 소스 코드: https://github.com/ericyoung0222-bot/music-recommend
 > - 팀: 내친구클로드 (신원영 — 개발 총괄 / 김영서·김대욱 — CSS 디자인)
 
@@ -72,7 +72,7 @@
 ```
                 ┌──────────────────────────────┐
                 │        GitHub Pages          │  ← HTML·CSS·JS 파일을 그대로 올려 두는 무료 웹 호스팅
-                │  (ericyoung0222-bot.github.io)│
+                │  (music.wonnyoi.com)         │
                 └──────────────┬───────────────┘
                                │ ① 사이트 파일 내려받기
                                ▼

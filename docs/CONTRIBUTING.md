@@ -343,7 +343,7 @@ PR 페이지 아래쪽에 **(Update branch)** 버튼이 보이면 누릅니다. 
 ### 6-3. PR이 합쳐진 뒤 (다음 작업 시작 전)
 
 1. 이슈는 `Closes #번호` 덕분에 자동으로 닫힙니다.
-2. 1~2분 뒤 배포 사이트 `https://ericyoung0222-bot.github.io/music-recommend/` 에 반영됩니다.
+2. 1~2분 뒤 배포 사이트 `https://music.wonnyoi.com/` 에 반영됩니다.
 3. GitHub Desktop에서는 **(Current Branch)** 를 `main` 으로 바꾸고 **(Fetch origin)** → **(Pull origin)** 을 누릅니다.
 4. 다음 작업은 다시 [5-3](#5-3-작업-브랜치-만들기-작업마다)부터 **새 브랜치**를 만들어 시작합니다. 이미 합쳐진 브랜치에 이어서 작업하지 마세요.
 
