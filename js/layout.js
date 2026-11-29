@@ -8,22 +8,17 @@ import { buildLoginUrl, getCurrentPage, isProtectedPage } from './utils/page.js'
 import { loadTemplates } from './components/templates.js';
 import { showToast } from './components/toast.js';
 import { ensureHudRegion } from './components/added-hud.js';
+import { fetchTrustedHtml } from './utils/trusted-html.js';
 
 const DEFAULT_AVATAR = 'assets/default-avatar.svg';
-
-// 파일 내용을 글자로 가져오기
-async function fetchText(path) {
-  const response = await fetch(path);
-  if (!response.ok) throw new Error(`${path}을(를) 불러오지 못했어요 (${response.status})`);
-  return response.text();
-}
 
 // data-js 자리(slot)를 partials 파일 내용으로 교체
 async function insertPartial(slotName, path) {
   const slot = $(slotName);
   if (!slot) return;
   try {
-    const html = await fetchText(path); // 우리 사이트의 고정 파일이라 그대로 넣어도 안전
+    // 우리 사이트의 고정 파일만 TrustedHTML로 받아 옴 (일반 글자는 CSP가 innerHTML에 못 넣게 막음)
+    const html = await fetchTrustedHtml(path);
     const template = document.createElement('template');
     template.innerHTML = html;
     slot.replaceWith(template.content);
@@ -117,6 +112,8 @@ function ensureToastRegion() {
 // 레이아웃 초기화: 헤더/푸터/템플릿을 불러오고 메뉴 상태를 맞춤
 // withAuth: false면 Firebase를 아예 불러오지 않음 (styleguide.html용)
 export async function initLayout({ withAuth = true } = {}) {
+  // 다른 사이트의 <iframe> 안이면 여기서 멈춤 (js/boot.js가 표시해 둠 — 클릭재킹 방어의 두 번째 관문)
+  if (window.__gokFramed) throw new Error('다른 사이트 안(iframe)에서는 실행하지 않아요');
   await Promise.all([
     insertPartial('site-header', 'partials/header.html'),
     insertPartial('site-footer', 'partials/footer.html'),

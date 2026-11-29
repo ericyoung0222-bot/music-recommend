@@ -18,9 +18,13 @@
 // =====================================================================
 
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
+import vm from 'node:vm';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+// 화면 조각 보호 규칙 (브라우저와 같은 규칙을 씀. 이 검사 파일과 같은 폴더 기준 — 검사 대상 폴더의 코드를 실행하지 않음)
+import { PARTIALS_POLICY_NAME, PARTIAL_PATHS, findForbiddenPartialHtml } from '../js/utils/partial-guard.js';
 
 const ROOT = process.argv[2]
   ? path.resolve(process.argv[2])
@@ -322,6 +326,7 @@ test('HTML에 인라인 style / <style> / 인라인 <script> / on... 속성 / ja
       if (t.tag === 'style') problems.push(`${rel(f)}: <style> 태그 (CSP가 막음 → css/ 파일로)`);
     }
     for (const m of clean.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)) {
+      if (/\btype\s*=\s*"importmap"/.test(m[1])) continue; // Firebase 무결성 목록 (아래 "import map" 검사가 해시를 확인)
       if (!/\bsrc\s*=/.test(m[1]) || m[2].trim()) problems.push(`${rel(f)}: 인라인 <script> (CSP가 막음)`);
     }
   }
@@ -332,7 +337,7 @@ const cspOf = (src) => {
   const meta = openTags(src).find((t) => t.tag === 'meta' && (t.attrs['http-equiv'] || '').toLowerCase() === 'content-security-policy');
   return meta?.attrs.content ?? null;
 };
-const parseCsp = (csp) => Object.fromEntries(csp.split(';').map((d) => d.trim().split(/\s+/)).filter((d) => d[0]).map(([k, ...v]) => [k, v]));
+const parseCsp = (csp) => Object.fromEntries(csp.split(';').map((d) => d.trim().split(/\s+/)).filter((d) => d[0]).map(([k, ...v]) => [k.toLowerCase(), v]));
 
 test('모든 페이지에 같은 CSP meta가 있고 unsafe-inline이 없음', () => {
   const problems = [];
@@ -345,6 +350,212 @@ test('모든 페이지에 같은 CSP meta가 있고 unsafe-inline이 없음', ()
   }
   if (csps.size > 1) problems.push(`페이지마다 CSP가 달라요 (${csps.size}가지) → 한 곳만 고친 것 같아요`);
   expectNone(problems, 'CSP meta 문제');
+});
+
+test('CSP가 "기본 차단 + Trusted Types"를 유지함 (보안 설정을 느슨하게 바꾸지 않았는지)', () => {
+  const firstCsp = pageFiles.map((f) => cspOf(html[f])).find(Boolean);
+  assert.ok(firstCsp, 'CSP가 없어 검사할 수 없어요');
+  const csp = parseCsp(firstCsp);
+  const problems = [];
+  const is = (k, v) => (csp[k] || []).join(' ') === v;
+  if (!is('default-src', "'none'")) problems.push("default-src는 'none'이어야 해요 (필요한 것만 하나씩 허용)");
+  if (!is('object-src', "'none'")) problems.push("object-src 'none'이 필요해요");
+  if (!is('base-uri', "'none'")) problems.push("base-uri 'none'이 필요해요");
+  if (!is('script-src-attr', "'none'")) problems.push("script-src-attr 'none'이 필요해요");
+  if (!is('require-trusted-types-for', "'script'")) problems.push("require-trusted-types-for 'script'가 필요해요 (DOM XSS 차단)");
+  if (!(csp['trusted-types'] || []).includes(PARTIALS_POLICY_NAME)) problems.push(`trusted-types에 우리 정책 이름(${PARTIALS_POLICY_NAME})이 없어요`);
+  for (const bad of ["'allow-duplicates'", 'default', '*']) {
+    if ((csp['trusted-types'] || []).includes(bad)) problems.push(`trusted-types에 ${bad}를 넣지 마세요 (아무 코드나 정책을 만들 수 있게 됨)`);
+  }
+  for (const [k, sources] of Object.entries(csp)) {
+    if (k === 'trusted-types') continue;
+    for (const s of sources) {
+      if (s === '*' || /^(https?:|data:|blob:|wss?:)$/i.test(s)) problems.push(`${k}: ${s} — 전체 허용은 안 돼요`);
+      if (/^https?:\/\/\*/.test(s)) problems.push(`${k}: ${s} — 와일드카드(*) 호스트는 안 돼요 (정확한 호스트만)`);
+      if (/^http:/.test(s)) problems.push(`${k}: ${s} — https 주소만 허용해요`);
+    }
+  }
+  // 스크립트는 호스트 전체가 아니라 경로까지 지정 (gstatic·apis.google.com에는 우회에 쓰이는 다른 스크립트가 있음)
+  for (const s of csp['script-src'] || []) {
+    if (/^https:\/\/[^/]+\/?$/.test(s)) problems.push(`script-src: ${s} — 호스트 전체 대신 경로까지 적어 주세요`);
+  }
+  // 지시어 전체를 고정: 일부러 바꿀 때는 이 표도 같이 고쳐야 함 (HTML 한 줄만 바꿔서는 통과하지 못함)
+  const EXPECTED_CSP = {
+    'default-src': "'none'",
+    'script-src': /^'self' 'sha256-[A-Za-z0-9+/]{43}=' https:\/\/www\.gstatic\.com\/firebasejs\/\d+\.\d+\.\d+\/ https:\/\/apis\.google\.com\/js\/api\.js https:\/\/apis\.google\.com\/_\/scs\/abc-static\/_\/js\/$/,
+    'script-src-attr': "'none'",
+    'style-src': "'self'",
+    'style-src-attr': "'none'",
+    'img-src': "'self' https://lastfm.freetls.fastly.net https://lastfm-img.freetls.fastly.net https://lh3.googleusercontent.com",
+    'font-src': "'self'",
+    'connect-src': "'self' https://ws.audioscrobbler.com/2.0/ https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com",
+    'frame-src': 'https://my-friend-claude.firebaseapp.com/__/auth/',
+    'form-action': "'self'",
+    'base-uri': "'none'",
+    'object-src': "'none'",
+    'require-trusted-types-for': "'script'",
+    'trusted-types': `${PARTIALS_POLICY_NAME} firebase-js-sdk-policy gapi#gapi goog#html`,
+  };
+  for (const [k, want] of Object.entries(EXPECTED_CSP)) {
+    const got = (csp[k] || []).join(' ');
+    if (want instanceof RegExp ? !want.test(got) : got !== want) {
+      problems.push(`${k} 값이 정해 둔 것과 달라요: "${got}" (CSP를 일부러 바꾸는 거라면 tests/contract.test.mjs의 EXPECTED_CSP도 함께 — 개발 담당만)`);
+    }
+  }
+  for (const k of Object.keys(csp)) if (!(k in EXPECTED_CSP)) problems.push(`${k}: 정해 두지 않은 지시어예요`);
+  const names = firstCsp.split(';').map((d) => d.trim().split(/\s+/)[0].toLowerCase()).filter(Boolean);
+  for (const n of new Set(names)) if (names.filter((x) => x === n).length > 1) problems.push(`${n}: 같은 지시어가 두 번 있어요 (브라우저는 첫 번째만 씀)`);
+  // CSP meta는 스크립트·스타일보다 앞에 있어야 그것들에 적용됨
+  for (const f of pageFiles) {
+    const src = stripHtmlComments(html[f]);
+    const metaAt = src.search(/<meta\b[^>]*http-equiv\s*=\s*"Content-Security-Policy"/i);
+    const firstLoad = src.search(/<(?:script|link)\b/i);
+    if (metaAt === -1 || (firstLoad !== -1 && metaAt > firstLoad)) problems.push(`${rel(f)}: CSP meta는 <script>·<link>보다 앞에 있어야 해요`);
+  }
+  expectNone(problems, 'CSP가 느슨해졌어요 (개발 담당에게 문의)');
+});
+
+test('import map(Firebase 무결성 목록): 모든 페이지에 같은 내용, 모듈보다 먼저, CSP 해시와 일치', () => {
+  const problems = [];
+  const maps = new Set();
+  for (const f of pageFiles) {
+    const src = stripHtmlComments(html[f]);
+    const found = [...src.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)].filter((m) => /\btype\s*=\s*"importmap"/.test(m[1]));
+    if (found.length !== 1) { problems.push(`${rel(f)}: <script type="importmap">이 ${found.length}개 (정확히 1개여야 해요)`); continue; }
+    const [m] = found;
+    maps.add(m[2]);
+    const firstModule = src.search(/<script\b[^>]*\btype\s*=\s*"module"/);
+    if (firstModule !== -1 && m.index > firstModule) problems.push(`${rel(f)}: import map이 모듈 스크립트보다 뒤에 있어요`);
+    const hash = `'sha256-${crypto.createHash('sha256').update(m[2], 'utf8').digest('base64')}'`;
+    if (!(parseCsp(cspOf(html[f]) || '')['script-src'] || []).includes(hash)) {
+      problems.push(`${rel(f)}: import map 내용이 CSP의 해시와 달라요 → <script type="importmap"> 줄을 고쳤다면 되돌려 주세요 (필요한 해시: ${hash})`);
+    }
+  }
+  if (maps.size > 1) problems.push('페이지마다 import map이 달라요');
+  // js/에서 불러오는 외부 모듈은 모두 무결성 목록에 있어야 함
+  let integrity = {};
+  try { integrity = JSON.parse([...maps][0] || '{}').integrity || {}; } catch { problems.push('import map이 올바른 JSON이 아니에요'); }
+  for (const file of jsFiles) {
+    for (const m of stripJsComments(read(file)).matchAll(/\b(?:from|import)\s*\(?\s*['"](https?:\/\/[^'"]+)['"]/g)) {
+      if (!/^sha(384|512)-[A-Za-z0-9+/]+=*$/.test(integrity[m[1]] || '')) {
+        problems.push(`${rel(file)}: ${m[1]} 의 무결성 해시가 import map에 없어요 (Firebase 버전을 바꿨다면 node tests/sri.check.mjs 로 새 해시를 확인)`);
+      }
+    }
+  }
+  // 무결성 목록의 주소는 CSP script-src도 허용해야 함 (경로가 /로 끝나면 앞부분 일치, 아니면 정확히 일치 — 브라우저 규칙과 같음)
+  const scriptSrc = parseCsp(cspOf(html[pageFiles[0]]) || '')['script-src'] || [];
+  const scriptAllowed = (url) => scriptSrc.some((s) => s.startsWith('https://') && (s.endsWith('/') ? url.startsWith(s) : url === s));
+  for (const url of Object.keys(integrity)) {
+    if (!scriptAllowed(url)) problems.push(`import map: ${url} — CSP script-src가 이 주소를 허용하지 않아요 (Firebase 버전을 바꿨다면 모든 HTML의 script-src 경로 https://www.gstatic.com/firebasejs/<버전>/ 도 함께 바꾸세요)`);
+  }
+  expectNone(problems, 'import map 문제');
+});
+
+test('JS에 위험한 HTML 삽입 코드가 없음 (Trusted Types 통로 한 곳만 사용)', () => {
+  // 글자를 HTML/스크립트로 바꾸는 API. 허용: 고정 파일을 TrustedHTML로 받아 넣는 두 곳뿐
+  const SINKS = /\b(?:innerHTML|outerHTML)\b|insertAdjacentHTML|document\.write(?:ln)?\b|\bDOMParser\b|createContextualFragment|setHTMLUnsafe|parseHTMLUnsafe|\bsrcdoc\b|\beval\s*\(|\bFunction\s*\(|\bnew\s+Function\b|set(?:Timeout|Interval)\s*\(\s*['"`]/g;
+  const ALLOWED = { 'js/layout.js': ['innerHTML'], 'js/components/templates.js': ['DOMParser'] };
+  // 허용한 두 곳은 "fetchTrustedHtml로 받은 값만 그대로 넣는" 모양이어야 함
+  const TIED = {
+    'js/layout.js': [/const\s+html\s*=\s*await\s+fetchTrustedHtml\(\s*path\s*\)/, /template\.innerHTML\s*=\s*html\s*;/],
+    'js/components/templates.js': [/const\s+html\s*=\s*await\s+fetchTrustedHtml\(\s*TEMPLATE_PATH\s*\)/, /parseFromString\(\s*html\s*,\s*'text\/html'\s*\)/],
+  };
+  const problems = [];
+  for (const file of jsFiles) {
+    if (rel(file) === 'js/utils/partial-guard.js') continue; // 금지 목록 자체 (정규식 안에 금지 낱말이 들어 있음)
+    const src = stripJsComments(read(file));
+    const hits = [...src.matchAll(SINKS)].map((m) => m[0]);
+    const allowed = [...(ALLOWED[rel(file)] || [])];
+    for (const hit of hits) {
+      const i = allowed.indexOf(hit);
+      if (i === -1) problems.push(`${rel(file)}: ${hit.trim()} — 글자를 HTML로 넣는 코드는 쓸 수 없어요 (textContent나 템플릿 복사를 쓰세요)`);
+      else allowed.splice(i, 1);
+    }
+    for (const re of TIED[rel(file)] || []) {
+      if (!re.test(src)) problems.push(`${rel(file)}: fetchTrustedHtml(js/utils/trusted-html.js)로 받은 값을 그대로 넣는 코드가 아니에요`);
+    }
+    if (TIED[rel(file)] && /\bfetch\s*\(|\.text\(\)/.test(src)) problems.push(`${rel(file)}: 이 파일에서는 fetch로 HTML을 직접 받지 마세요 (fetchTrustedHtml만)`);
+    if (/\bcreatePolicy\b|\btrustedTypes\b/.test(src) && rel(file) !== 'js/utils/trusted-html.js') {
+      problems.push(`${rel(file)}: Trusted Types 정책은 js/utils/trusted-html.js 에서만 만들어요`);
+    }
+    // trusted-html.js는 주소가 한 글자라도 다르면(?v=, #...) 모듈이 두 번 실행돼 같은 이름의 정책을 또 만들다 오류 → 모든 페이지가 멈춤
+    if (/trusted-html\.js(?!['"`])/.test(src)) {
+      problems.push(`${rel(file)}: trusted-html.js는 ?v= 같은 꼬리표 없이 불러와야 해요 (두 번 실행되면 Trusted Types 정책 생성이 실패해 모든 페이지가 멈춤)`);
+    }
+  }
+  expectNone(problems, 'DOM XSS 위험 코드');
+});
+
+test('화면 조각(partials)에 스크립트·이벤트 속성이 없음 (있으면 사이트가 그 파일을 거부함)', () => {
+  const problems = [];
+  for (const f of Object.values(partialFiles)) {
+    const bad = findForbiddenPartialHtml(html[f]);
+    if (bad) problems.push(`${rel(f)}: "${bad}" — <script>, <style>, <link>, <iframe>, on...= 속성, javascript: 주소는 넣을 수 없어요 (주석 안에 적어도 안 돼요. 보이는 글자나 속성 값에 "only=" 처럼 on으로 시작하는 영어 낱말 바로 뒤에 = 를 쓰면 이 검사에 걸려요 → 띄어 쓰거나 다른 표현으로)`);
+  }
+  const loadable = Object.values(partialFiles).map(rel).sort().join(',');
+  if (loadable !== [...PARTIAL_PATHS].sort().join(',')) problems.push(`HTML로 넣는 파일 목록이 js/utils/partial-guard.js와 달라요 (${loadable})`);
+  // 보호 규칙 자체가 살아 있는지 (정규식이 무력화되면 위 검사는 항상 통과하므로 따로 확인)
+  for (const bad of ['<script>', '< SCRIPT src=x>', '<img src=x onerror=alert(1)>', '<svg/onload=alert(1)>', '<a href="javascript:alert(1)">', '<a href= javascript:alert(1)>', '<iframe srcdoc="x">', '<style>', '<link rel=stylesheet href=x>', '<base href=x>', '<meta http-equiv=refresh>', '<object data=x>', '<embed src=x>']) {
+    if (!findForbiddenPartialHtml(bad)) problems.push(`보호 규칙이 ${bad} 를 막지 못해요 (js/utils/partial-guard.js)`);
+  }
+  for (const good of ['<header class="site-header"><a href="index.html">곡찾기</a><button type="button" data-js="add">담기</button></header>', '<p>HTML · CSS · JavaScript: ES Modules</p>']) {
+    if (findForbiddenPartialHtml(good)) problems.push(`보호 규칙이 정상 HTML까지 막아요: ${good.slice(0, 40)}… (js/utils/partial-guard.js)`);
+  }
+  // 통로(trusted-html.js)가 그 규칙을 실제로 쓰고, 정해진 파일만 받고, 정책을 밖으로 내보내지 않는지
+  const tt = stripJsComments(read(path.join(ROOT, 'js', 'utils', 'trusted-html.js')));
+  if (!/const bad = findForbiddenPartialHtml\(html\);\s*if \(bad\) throw\b/.test(tt)) problems.push('js/utils/trusted-html.js: createHTML이 보호 규칙으로 검사하고 거부하는 코드가 없어졌어요');
+  if (!/if \(!PARTIAL_PATHS\.includes\(path\)\) throw\b/.test(tt)) problems.push('js/utils/trusted-html.js: 정해진 파일(PARTIAL_PATHS)만 받는 검사가 없어졌어요');
+  if ([...tt.matchAll(/^export\s/gm)].length !== 1 || !/^export async function fetchTrustedHtml\b/m.test(tt)) problems.push('js/utils/trusted-html.js: export는 fetchTrustedHtml 하나만 있어야 해요 (정책을 밖으로 내보내면 안 됨)');
+  if (/window\.[\w$]+\s*=\s*policy\b|globalThis\.[\w$]+\s*=\s*policy\b/.test(tt)) problems.push('js/utils/trusted-html.js: 정책(policy)을 전역에 두면 안 돼요');
+  expectNone(problems, '화면 조각 문제');
+});
+
+test('다른 사이트의 iframe 안에서는 실행되지 않음 (클릭재킹 방어)', () => {
+  // boot.js를 가짜 window/document로 실제 실행해서 동작을 확인 (글자 찾기만으로는 무력화된 코드를 못 잡음)
+  const bootSrc = read(path.join(ROOT, 'js', 'boot.js'));
+  const runBoot = ({ hostname, framed, crossOriginTop = false }) => {
+    const seen = { stopped: false, classes: [], notice: null, flag: false, jsl: null };
+    const makeEl = (tag) => ({ tag, className: '', children: [], setAttribute() {}, append(...c) { this.children.push(...c); }, appendChild(c) { this.children.push(c); return c; }, replaceChildren(...c) { this.children = c; seen.notice = c[0] || null; }, prepend() {} });
+    const win = { location: { hostname, protocol: 'https:', origin: `https://${hostname}`, pathname: '/music-recommend/index.html', href: `https://${hostname}/music-recommend/index.html` }, stop() { seen.stopped = true; }, addEventListener() {} };
+    win.self = win; win.window = win;
+    Object.defineProperty(win, 'top', { get() { if (crossOriginTop) throw new Error('SecurityError'); return framed ? {} : win; } });
+    const body = makeEl('body');
+    win.document = { documentElement: { classList: { add(c) { seen.classes.push(c); } }, appendChild(c) { return c; } }, body, createElement: makeEl, querySelector() { return null; } };
+    vm.runInNewContext(bootSrc, { window: win, document: win.document, HTMLScriptElement: function HTMLScriptElement() {}, Object }, { timeout: 2000 });
+    seen.flag = win.__gokFramed === true;
+    seen.jsl = win.___jsl;
+    return seen;
+  };
+  const framedPublic = runBoot({ hostname: 'ericyoung0222-bot.github.io', framed: true });
+  assert.ok(framedPublic.flag && framedPublic.stopped && framedPublic.classes.includes('is-framed') && /frame-notice/.test(framedPublic.notice?.className || ''),
+    'js/boot.js: 다른 사이트의 iframe 안에서 멈추지 않아요 (__gokFramed 표시, window.stop(), is-framed, 안내 문구가 모두 있어야 해요)');
+  const framedOpaque = runBoot({ hostname: 'example.com', framed: true, crossOriginTop: true });
+  assert.ok(framedOpaque.flag && framedOpaque.stopped, 'js/boot.js: window.top을 읽을 수 없을 때(다른 출처)도 프레임으로 보고 멈춰야 해요');
+  const topPublic = runBoot({ hostname: 'ericyoung0222-bot.github.io', framed: false });
+  assert.ok(!topPublic.flag && !topPublic.stopped && topPublic.classes.length === 0, 'js/boot.js: 평소(프레임이 아닐 때)에는 멈추면 안 돼요');
+  for (const host of ['localhost', '127.0.0.1', 'app.localhost']) {
+    const local = runBoot({ hostname: host, framed: true });
+    assert.ok(!local.flag && !local.stopped, `js/boot.js: 로컬 개발 주소(${host})에서는 프레임 안이어도 동작해야 해요`);
+  }
+  for (const host of ['localhost.evil.example', 'evil-localhost.example', 'notlocalhost']) {
+    assert.ok(runBoot({ hostname: host, framed: true }).flag, `js/boot.js: ${host} 를 로컬 주소로 착각하면 안 돼요`);
+  }
+  assert.ok(topPublic.jsl?.dpo === true && framedPublic.jsl?.dpo === true, 'js/boot.js: 구글 로그인 로더의 주소 덮어쓰기 차단(window.___jsl.dpo = true)이 없어졌어요');
+  assert.ok(/if\s*\(\s*window\.__gokFramed\s*\)\s*throw\b/.test(stripJsComments(read(path.join(ROOT, 'js', 'layout.js')))), 'js/layout.js의 initLayout에서 프레임 검사(if (window.__gokFramed) throw …)가 없어졌어요');
+  const hideRules = rulesFor(cssRules, 'html.is-framed body > :not(.frame-notice)');
+  assert.ok(hideRules.length >= 1, 'css/base.css의 html.is-framed 규칙이 없어요');
+  assert.equal(declOf(cssRules, 'html.is-framed body > :not(.frame-notice)', 'display'), 'none !important',
+    'css/base.css의 html.is-framed body > :not(.frame-notice) { display: none !important; } 규칙이 없거나 바뀌었어요');
+  const problems = [];
+  for (const f of pageFiles) {
+    const src = stripHtmlComments(html[f]);
+    // async/defer/type을 붙이면 프레임 검사가 모듈보다 늦게 실행될 수 있으므로 정확히 이 모양만 허용
+    const boot = src.search(/<script src="js\/boot\.js"><\/script>/);
+    const firstModule = src.search(/<script\b[^>]*\btype\s*=\s*"module"/);
+    if (boot === -1) problems.push(`${rel(f)}: <script src="js/boot.js"></script> 줄이 없거나 바뀌었어요 (async, defer, ?v= 등을 붙이지 마세요)`);
+    else if (firstModule !== -1 && boot > firstModule) problems.push(`${rel(f)}: js/boot.js가 모듈 스크립트보다 먼저 와야 해요`);
+  }
+  expectNone(problems, 'boot.js 순서');
 });
 
 // CSP 소스 목록이 주소를 허용하는지 (간단 버전: 'self', https://host, https://*.host)

@@ -106,6 +106,12 @@ textarea {
   display: none !important;
 }
 
+/* 다른 사이트가 이 페이지를 iframe에 넣었을 때: 안내 문구만 남기고 전부 숨김 (기능에 필요, 지우지 마세요)
+   js/boot.js가 <html>에 is-framed를 붙입니다. (클릭재킹 방어) */
+html.is-framed body > :not(.frame-notice) {
+  display: none !important;
+}
+
 /* ---------- 기본 타이포 ---------- */
 html {
   -webkit-text-size-adjust: 100%;

@@ -5,6 +5,8 @@
 // 덕분에 컴포넌트의 HTML/class는 디자이너가 HTML 파일에서만 고치면 됩니다.
 // =====================================================================
 
+import { fetchTrustedHtml } from '../utils/trusted-html.js';
+
 const TEMPLATE_PATH = 'partials/templates.html';
 const templates = new Map();
 let loadingPromise = null;
@@ -13,9 +15,8 @@ let loadingPromise = null;
 export function loadTemplates() {
   if (!loadingPromise) {
     loadingPromise = (async () => {
-      const response = await fetch(TEMPLATE_PATH);
-      if (!response.ok) throw new Error(`템플릿을 불러오지 못했어요 (${response.status})`);
-      const html = await response.text();
+      // 고정 파일만 TrustedHTML로 받아 옴 (일반 글자는 CSP가 DOMParser에 못 넣게 막음)
+      const html = await fetchTrustedHtml(TEMPLATE_PATH);
       const doc = new DOMParser().parseFromString(html, 'text/html');
       doc.querySelectorAll('template[data-template]').forEach((tpl) => {
         templates.set(tpl.dataset.template, tpl);
