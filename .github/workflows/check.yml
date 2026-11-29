@@ -1,26 +1,70 @@
 # PR을 올리거나 main에 올라올 때 자동 검사
 # - 추천 결과 정리 규칙 테스트
-# - 디자인 ↔ 기능 계약 검사 (data-js 이름, hidden, CSP, 기능용 CSS 등)
+# - 디자인 ↔ 기능 계약 검사 (data-js 이름, hidden, CSP, 기능용 CSS, 보안 설정 등)
 # 실패하면 PR 화면에 빨간 X가 뜹니다. 로그에서 ✘ 줄을 확인하세요. (설명: docs/CONTRIBUTING.md)
+#
+# 보안 메모 (docs/SECURITY.md 참고)
+# - 액션은 태그(v4) 대신 커밋 SHA로 고정합니다. 태그는 나중에 다른 코드를 가리키게 바뀔 수 있기 때문입니다.
+#   새 버전은 Dependabot(.github/dependabot.yml)이 PR로 알려 줍니다.
+# - 토큰 권한은 읽기 전용이고, 체크아웃 뒤 토큰을 폴더에 남기지 않습니다(persist-credentials: false).
 name: check
 
 on:
   pull_request:
   push:
     branches: [main]
+  schedule:
+    - cron: '17 3 * * 1' # 매주 월요일: Firebase 파일 해시가 그대로인지 확인 (sri 작업)
 
 permissions:
   contents: read
 
+concurrency:
+  # PR: 같은 PR에 새로 올리면 이전 실행을 취소. main push·정기 실행: 실행마다 따로라서 서로 취소하지 않음
+  group: check-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
   test:
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
-          node-version: 20
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
       - name: 추천 규칙 테스트
         run: node tests/recommend.test.mjs
       - name: 디자인 ↔ 기능 계약 검사
         run: node tests/contract.test.mjs
+
+  # Firebase CDN 파일이 import map에 적어 둔 해시(SRI)와 같은지 실제로 받아서 확인
+  # 그리고 구글 로그인 로더 경로가 CSP에 적어 둔 것과 같은지 확인
+  # PR에서는 Firebase 주소·해시·이 검사 자체를 건드렸을 때만 받아 봄
+  # (외부 네트워크 문제로 디자인 PR이 빨갛게 되는 일을 피하면서, 잘못된 해시가 합쳐지기 전에 잡으려고)
+  sri:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+          fetch-depth: 2 # PR 병합 커밋과 그 부모까지 (HEAD^1 = 합쳐질 대상)
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - name: PR이면 Firebase 주소·해시를 건드렸을 때만 확인
+        id: gate
+        if: github.event_name == 'pull_request'
+        run: |
+          if git diff --quiet HEAD^1 HEAD -- js/firebase.js tests/sri.check.mjs .github/workflows/check.yml \
+             && [ -z "$(git diff --name-only -G'importmap|sha384-|sha512-|Content-Security-Policy' HEAD^1 HEAD -- '*.html')" ]; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "Firebase 주소·해시를 건드리지 않아서 건너뜁니다"
+          fi
+      - name: Firebase 파일 무결성(SRI)·구글 로그인 로더 경로 확인
+        if: steps.gate.outputs.skip != 'true'
+        run: node tests/sri.check.mjs

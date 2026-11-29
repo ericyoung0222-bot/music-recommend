@@ -1,0 +1,11 @@
+# GitHub Actions(자동 검사에 쓰는 액션)의 새 버전·보안 수정이 나오면 PR로 알려 줍니다.
+# 워크플로는 액션을 커밋 SHA로 고정해 두었고, Dependabot이 그 SHA와 버전 주석을 함께 올려 줍니다.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 3
+    commit-message:
+      prefix: ci
