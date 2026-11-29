@@ -105,6 +105,7 @@ Firebase 웹 API 키(`Browser key (auto created by Firebase)`)에 **HTTP 리퍼�
 | 암호화 모드 | Full (strict) | 방문자↔Cloudflare, Cloudflare↔GitHub 모두 HTTPS이고, GitHub 쪽 인증서도 검증 |
 | Always Use HTTPS | 켬 | `http://` 요청은 모두 `https://`로 넘김 |
 | 최소 TLS 버전 | 1.2 (TLS 1.3 켬) | 오래된 TLS 1.0·1.1 접속 거부 |
+| HSTS | 켬. max-age 6개월(15552000초), 서브도메인 포함, preload 끔 | 한 번 방문한 브라우저는 `wonnyoi.com`과 모든 서브도메인을 HTTPS로만 접속. 첫 요청을 가로채 HTTP로 낮추는 공격 차단 |
 | 응답 헤더 규칙 "Security headers" | `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Content-Security-Policy: frame-ancestors 'none'`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy`(카메라·마이크·위치 등 끔), `Cross-Origin-Opener-Policy: same-origin-allow-popups`, `Cross-Origin-Resource-Policy: same-origin` | 브라우저가 헤더만 보고 프레임 삽입을 거부(1-9의 스크립트 방어는 예비로 남김), 파일 형식 추측 금지, 다른 사이트가 우리 파일을 끌어다 쓰지 못함 |
 | 요청 속도 제한 "Rate limit per IP" | 한 IP가 10초에 200회를 넘기면 10초 차단 | 스캐너·무차별 요청 완화 |
 | 방문자 분석 스크립트(RUM) 자동 삽입 | 끔 | Cloudflare가 페이지에 스크립트를 끼워 넣지 않음 (우리 CSP도 막고 있었음) |
@@ -191,7 +192,8 @@ Firebase SDK는 Google CDN에서 받아 옵니다. CDN의 파일이 바뀌거나
 | 플레이리스트 `tracks` 배열 **안쪽 전체**는 검사하지 못함 | 보안 규칙 언어에 반복문이 없어서 배열 원소를 하나씩 검사할 수 없음. 새로 담는 마지막 곡만 검사 | 곡을 배열 대신 하위 컬렉션(`playlists/{id}/tracks/{key}`)으로 바꾸면 곡마다 검사 가능 |
 | 두 평점 문서(내 평점 ↔ 곡별 평점)가 항상 짝이 맞는지는 규칙이 보장하지 않음 | 앱은 writeBatch로 항상 같이 쓰지만, 직접 API를 부르는 사람은 한쪽만 쓸 수 있음 | 규칙에 `getAfter()`로 짝 검사 추가 가능(쓰기마다 읽기 1회 과금) |
 | 웹 API 키 자체는 공개 | Firebase 웹 앱 구조상 정상. 리퍼러 제한과 보안 규칙으로 보호 | — |
-| **HSTS를 아직 켜지 않음** | 한번 켜면 브라우저가 몇 달 동안 이 도메인을 HTTPS로만 접속하도록 기억해서 되돌리기 어려움. 결정을 미뤄 둠 | Cloudflare → SSL/TLS → Edge Certificates → HSTS. 지금도 Always Use HTTPS로 매번 HTTPS로 넘기고는 있음 |
+| **HSTS preload는 등록하지 않음** | 처음 방문하는 브라우저의 첫 요청 한 번은 HSTS를 모르는 상태임. preload 목록은 한번 올리면 빼는 데 몇 달이 걸려서 미뤄 둠 | 충분히 운영한 뒤 등록. 그동안은 Always Use HTTPS가 첫 요청을 HTTPS로 넘김 |
+| **HSTS 때문에 모든 서브도메인이 HTTPS여야 함** | 서브도메인 포함으로 켰기 때문에, 방문한 적 있는 브라우저는 `*.wonnyoi.com`을 최대 6개월 동안 HTTP로 열지 않음 | 새 서브도메인은 Cloudflare 프록시(주황 구름)를 켜거나 유효한 인증서를 붙여서 만들 것. 끄려면 max-age를 0으로 내리고 기존 기간이 지나길 기다려야 함 |
 | **인증서 갱신이 GitHub에 달려 있음** | GitHub가 약 3개월마다 `music.wonnyoi.com` 인증서를 갱신하는데, Cloudflare 프록시 뒤에서는 갱신 확인이 실패할 수 있음. 실패하면 Full (strict) 때문에 사이트가 526 오류가 됨 | 만료 전에 GitHub 저장소 Settings → Pages에서 인증서 상태 확인. 실패하면 DNS의 `music` 레코드를 잠깐 "DNS only"로 바꿔 갱신시킨 뒤 다시 프록시를 켬 |
 | 본문 CSP는 여전히 `<meta>`로 전달 | 정책이 HTML 파일 안에 있어야 PR 자동 검사가 고정할 수 있고, 로컬 개발에서도 똑같이 적용됨. 헤더로는 `frame-ancestors`만 추가함 | — |
 | WAF 관리 규칙·봇 관리는 무료 플랜 범위 | Cloudflare 무료 플랜은 기본 보호와 속도 제한 규칙 1개까지 | 유료 플랜(관리 규칙 세트, 봇 관리) |
@@ -208,7 +210,7 @@ Firebase SDK는 Google CDN에서 받아 옵니다. CDN의 파일이 바뀌거나
 - 평점 짝 검사(`getAfter`) 규칙 추가
 - 플레이리스트 곡을 하위 컬렉션으로 바꿔 곡마다 검사
 - Cloud Functions로 평균을 서버에서 계산하고 곡별 평점을 비공개로 전환
-- **HSTS 켜기**(Cloudflare): max-age 6개월 이상 + 서브도메인 포함. 충분히 운영해 본 뒤 preload 등록
+- **HSTS preload 등록**: 충분히 운영해 본 뒤 Cloudflare에서 max-age를 12개월로 올리고 Preload를 켠 다음 hstspreload.org에 등록
 - 전환이 자리 잡으면 Firebase 승인된 도메인과 API 키 리퍼러에서 예전 주소 `ericyoung0222-bot.github.io` 제거
 - 과제 종료 후: Last.fm 키 폐기, Firebase 승인된 도메인에서 `localhost` 제거, API 키 리퍼러에서 `http://localhost:5173/*` 제거
 
