@@ -83,9 +83,11 @@
 
 Firebase 웹 API 키(`Browser key (auto created by Firebase)`)에 **HTTP 리퍼러 제한**을 걸었습니다.
 
-- 허용: `https://ericyoung0222-bot.github.io/*`, `http://localhost:5173/*`(로컬 테스트), `https://my-friend-claude.firebaseapp.com/*`(로그인 처리 페이지)
+- 허용: `https://music.wonnyoi.com/*`(배포), `http://localhost:5173/*`(로컬 테스트), `https://my-friend-claude.firebaseapp.com/*`(로그인 처리 페이지), `https://ericyoung0222-bot.github.io/*`(예전 주소 — 전환이 자리 잡으면 제거)
 - 효과: 키를 복사해도 다른 사이트에서는 우리 Firebase 프로젝트를 호출할 수 없습니다.
 - 그래서 로컬 테스트는 `npx serve . -l 5173`처럼 **5173 포트**로 해야 합니다.
+- 확인(2026-11-29): 허용한 주소(`music.wonnyoi.com`, `localhost:5173`)에서는 로그인 준비 호출이 200, 허용하지 않은 주소(`localhost:5174`)에서는 403으로 거부됨. (이 제한은 2026-11-29에 다시 설정했습니다. 그 전에는 콘솔에 제한이 "없음"으로 되어 있었습니다.)
+- Google 로그인 앱(OAuth 동의 화면)은 **프로덕션 단계 · 외부**라서 Google 계정이 있는 누구나 로그인할 수 있습니다.
 
 ### 1-8. 그 밖의 설정
 
@@ -93,6 +95,25 @@ Firebase 웹 API 키(`Browser key (auto created by Firebase)`)에 **HTTP 리퍼�
 - 배포 주소는 전용 도메인 `music.wonnyoi.com`입니다. GitHub 계정에서 `wonnyoi.com`의 소유를 인증해 두어(Pages → Verified domains) 다른 사람이 이 도메인을 자기 GitHub Pages에 붙일 수 없습니다. 루트 `wonnyoi.com`과 다른 서브도메인은 서로 다른 출처라서, 거기에 다른 사이트를 올려도 이 앱의 로그인 정보에 접근할 수 없습니다.
 - 로그인 방법은 구글 로그인 하나만 사용
 - `js/config.js`의 Firebase 설정값은 공개되어도 되는 값이며, 데이터 보호는 보안 규칙이 담당합니다.
+
+### 1-12. Cloudflare (사이트 앞단)
+
+`music.wonnyoi.com`으로 오는 요청은 먼저 Cloudflare를 거친 뒤 GitHub Pages로 갑니다(프록시). 덕분에 GitHub Pages만으로는 못 하던 것을 합니다.
+
+| 설정 | 값 | 효과 |
+|---|---|---|
+| 암호화 모드 | Full (strict) | 방문자↔Cloudflare, Cloudflare↔GitHub 모두 HTTPS이고, GitHub 쪽 인증서도 검증 |
+| Always Use HTTPS | 켬 | `http://` 요청은 모두 `https://`로 넘김 |
+| 최소 TLS 버전 | 1.2 (TLS 1.3 켬) | 오래된 TLS 1.0·1.1 접속 거부 |
+| 응답 헤더 규칙 "Security headers" | `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Content-Security-Policy: frame-ancestors 'none'`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy`(카메라·마이크·위치 등 끔), `Cross-Origin-Opener-Policy: same-origin-allow-popups`, `Cross-Origin-Resource-Policy: same-origin` | 브라우저가 헤더만 보고 프레임 삽입을 거부(1-9의 스크립트 방어는 예비로 남김), 파일 형식 추측 금지, 다른 사이트가 우리 파일을 끌어다 쓰지 못함 |
+| 요청 속도 제한 "Rate limit per IP" | 한 IP가 10초에 200회를 넘기면 10초 차단 | 스캐너·무차별 요청 완화 |
+| 방문자 분석 스크립트(RUM) 자동 삽입 | 끔 | Cloudflare가 페이지에 스크립트를 끼워 넣지 않음 (우리 CSP도 막고 있었음) |
+
+- `Referrer-Policy`를 `no-referrer`나 `same-origin`으로 바꾸면 안 됩니다. Firebase 호출에 주소(Referer)가 실리지 않아 1-7의 API 키 제한에 걸려 로그인이 막힙니다.
+- `Cross-Origin-Opener-Policy`를 `same-origin`으로 바꾸면 안 됩니다. Google 로그인 팝업과 통신할 수 없게 됩니다.
+- **Bot Fight Mode는 켜지 않았습니다.** 페이지에 인라인 스크립트를 끼워 넣어 CSP와 충돌하고, GitHub가 인증서를 갱신할 때 보내는 확인 요청까지 막을 수 있기 때문입니다.
+- 포트 스캔: 방문자가 닿는 곳은 Cloudflare의 서버라서 웹 포트만 열려 있고, 원본(GitHub)의 주소는 DNS에 드러나지 않습니다.
+- DNS에는 GitHub 도메인 인증용 TXT 레코드(`_github-pages-challenge-…`)가 있습니다. 지우면 인증이 풀리니 그대로 둡니다.
 
 ### 1-9. 다른 사이트의 iframe에 넣지 못하게 (클릭재킹 방어)
 
@@ -170,8 +191,10 @@ Firebase SDK는 Google CDN에서 받아 옵니다. CDN의 파일이 바뀌거나
 | 플레이리스트 `tracks` 배열 **안쪽 전체**는 검사하지 못함 | 보안 규칙 언어에 반복문이 없어서 배열 원소를 하나씩 검사할 수 없음. 새로 담는 마지막 곡만 검사 | 곡을 배열 대신 하위 컬렉션(`playlists/{id}/tracks/{key}`)으로 바꾸면 곡마다 검사 가능 |
 | 두 평점 문서(내 평점 ↔ 곡별 평점)가 항상 짝이 맞는지는 규칙이 보장하지 않음 | 앱은 writeBatch로 항상 같이 쓰지만, 직접 API를 부르는 사람은 한쪽만 쓸 수 있음 | 규칙에 `getAfter()`로 짝 검사 추가 가능(쓰기마다 읽기 1회 과금) |
 | 웹 API 키 자체는 공개 | Firebase 웹 앱 구조상 정상. 리퍼러 제한과 보안 규칙으로 보호 | — |
-| **응답 헤더를 쓸 수 없음** (HSTS 설정, `frame-ancestors`, COOP, Permissions-Policy 등) | GitHub Pages는 헤더를 설정할 수 없음. 그래서 CSP는 meta로, 프레임 방어는 스크립트로 대신함 | 자체 도메인 + Cloudflare 같은 앞단을 두면 진짜 헤더를 보낼 수 있음 |
-| **포트 스캔 차단·WAF·요청 속도 제한 같은 네트워크 방어를 할 수 없음** | 서버와 방화벽이 GitHub 것이라 우리가 설정할 수 없음 | 자체 도메인 + Cloudflare(WAF, 봇 차단, 속도 제한) |
+| **HSTS를 아직 켜지 않음** | 한번 켜면 브라우저가 몇 달 동안 이 도메인을 HTTPS로만 접속하도록 기억해서 되돌리기 어려움. 결정을 미뤄 둠 | Cloudflare → SSL/TLS → Edge Certificates → HSTS. 지금도 Always Use HTTPS로 매번 HTTPS로 넘기고는 있음 |
+| **인증서 갱신이 GitHub에 달려 있음** | GitHub가 약 3개월마다 `music.wonnyoi.com` 인증서를 갱신하는데, Cloudflare 프록시 뒤에서는 갱신 확인이 실패할 수 있음. 실패하면 Full (strict) 때문에 사이트가 526 오류가 됨 | 만료 전에 GitHub 저장소 Settings → Pages에서 인증서 상태 확인. 실패하면 DNS의 `music` 레코드를 잠깐 "DNS only"로 바꿔 갱신시킨 뒤 다시 프록시를 켬 |
+| 본문 CSP는 여전히 `<meta>`로 전달 | 정책이 HTML 파일 안에 있어야 PR 자동 검사가 고정할 수 있고, 로컬 개발에서도 똑같이 적용됨. 헤더로는 `frame-ancestors`만 추가함 | — |
+| WAF 관리 규칙·봇 관리는 무료 플랜 범위 | Cloudflare 무료 플랜은 기본 보호와 속도 제한 규칙 1개까지 | 유료 플랜(관리 규칙 세트, 봇 관리) |
 | SRI는 지원 브라우저에서만 강제됨. 구글 로그인 스크립트(`apis.google.com`)는 고정할 수 없음 | import map `integrity`를 모르는 옛 브라우저는 그 목록을 무시함. 구글 로그인 스크립트는 버전 없는 주소라 해시를 고정할 수 없음 | CSP가 경로를 제한하고 Trusted Types가 삽입을 막는 것으로 보완. 그 코드는 Google을 신뢰하는 부분 |
 | 배포 직후 최대 10분 동안, 방금 방문했던 사람은 새 HTML과 옛 JS가 섞일 수 있음 | GitHub Pages의 캐시(10분). 보안 설정이 바뀐 배포에서는 화면 일부가 안 뜰 수 있음 | 새로고침하면 해결. 큰 변경은 사용자가 적은 시간에 배포 |
 
@@ -185,7 +208,8 @@ Firebase SDK는 Google CDN에서 받아 옵니다. CDN의 파일이 바뀌거나
 - 평점 짝 검사(`getAfter`) 규칙 추가
 - 플레이리스트 곡을 하위 컬렉션으로 바꿔 곡마다 검사
 - Cloud Functions로 평균을 서버에서 계산하고 곡별 평점을 비공개로 전환
-- **자체 도메인 + Cloudflare**: 전용 출처가 생기고, 진짜 응답 헤더(HSTS preload, `frame-ancestors`, COOP), WAF, 봇 차단, 요청 속도 제한을 쓸 수 있음. 옮길 때는 Firebase 승인된 도메인과 API 키 리퍼러에 새 주소를 먼저 추가해야 함
+- **HSTS 켜기**(Cloudflare): max-age 6개월 이상 + 서브도메인 포함. 충분히 운영해 본 뒤 preload 등록
+- 전환이 자리 잡으면 Firebase 승인된 도메인과 API 키 리퍼러에서 예전 주소 `ericyoung0222-bot.github.io` 제거
 - 과제 종료 후: Last.fm 키 폐기, Firebase 승인된 도메인에서 `localhost` 제거, API 키 리퍼러에서 `http://localhost:5173/*` 제거
 
 ---
