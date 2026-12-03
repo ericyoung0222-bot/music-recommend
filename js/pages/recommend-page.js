@@ -9,8 +9,8 @@ import { initLayout } from '../layout.js';
 import { $, $$, setText, setState, setDisabled, setBusy } from '../utils/dom.js';
 import { debounce } from '../utils/debounce.js';
 import { isLastfmConfigured } from '../config.js';
-import { searchTracks, getLastfmErrorMessage } from '../lastfm.js';
-import { getRecommendations } from '../recommend.js';
+import { searchTracks, getLastfmErrorMessage } from '../lastfm.js?v=20261203a';
+import { getRecommendations } from '../recommend.js?v=20261203a';
 import { showStatus, clearStatus } from '../components/status.js';
 import { showToast } from '../components/toast.js';
 // ?v=: 폰 브라우저가 고치기 전 파일을 캐시에서 계속 쓰지 않도록 (바꿀 때마다 숫자 갱신)

@@ -41,6 +41,9 @@ export function getLastfmErrorMessage(error) {
       return 'Last.fm API 키가 올바르지 않아요. js/config.js의 키를 확인해 주세요.';
     case 29:
       return '요청이 너무 많아요. 잠시 후 다시 시도해 주세요.';
+    case 33:
+      // 2026년 12월 1일부터 Last.fm은 API 키 주인이 Pro 구독 중일 때만 응답함 (다시 시도해도 같음)
+      return 'Last.fm이 12월 1일부터 무료 API 사용을 막아서 지금은 곡 검색과 추천을 쓸 수 없어요. 고치는 중이에요.';
     case 11:
     case 16:
       return 'Last.fm 서버가 잠시 불안정해요. 잠시 후 다시 시도해 주세요.';

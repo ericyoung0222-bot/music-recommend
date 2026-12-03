@@ -16,7 +16,7 @@
 
 import {
   getSimilarTracks, getSimilarArtists, getArtistTopTracks, getTrackInfo,
-} from './lastfm.js';
+} from './lastfm.js?v=20261203a';
 import { makeTrackKey } from './utils/track-key.js';
 import { mapLimit } from './utils/async.js';
 
