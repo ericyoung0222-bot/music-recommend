@@ -16,7 +16,7 @@
 
 import {
   getSimilarTracks, getSimilarArtists, getArtistTopTracks, getTrackInfo,
-} from './music-api.js?v=20261203b';
+} from './music-api.js?v=20261203c';
 import { makeTrackKey } from './utils/track-key.js';
 import { mapLimit } from './utils/async.js';
 

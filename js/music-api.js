@@ -320,19 +320,44 @@ async function lookupRecording(artist, title) {
   return null;
 }
 
-// 가수 이름 → MusicBrainz ID (못 찾으면 null)
-// 이름이나 별칭이 똑같은 가수를 고르고, 없으면 검색 점수가 높은(90 이상) 첫 결과
-async function lookupArtistId(artist) {
+// MusicBrainz 가수 검색: 이름이나 별칭이 똑같은 가수, 없으면 검색 점수가 높은(90 이상) 첫 결과
+async function artistIdFromSearch(artist) {
   const key = compact(artist);
-  if (!key) return null;
-  if (artistIds.has(key)) return artistIds.get(key);
   const quoted = clean(artist).replace(/["\\]/g, ' ');
   const data = await musicBrainzRequest(`${MB_API}artist?${new URLSearchParams({ query: `artist:"${quoted}"`, fmt: 'json', limit: '5' })}`);
   const list = toArray(data?.artists);
   const exact = list.find((item) => compact(item?.name) === key || toArray(item?.aliases).some((alias) => compact(alias?.name) === key));
   const pick = exact ?? (Number(list[0]?.score) >= 90 ? list[0] : null);
-  const id = MBID.test(String(pick?.id ?? '')) ? pick.id : null;
-  artistIds.set(key, id);
+  return MBID.test(String(pick?.id ?? '')) ? pick.id : null;
+}
+
+// 대신 찾는 방법: 그 가수의 iTunes 인기곡을 MusicBrainz에서 찾아 가수 ID를 얻음
+// (MusicBrainz가 바빠서(503) 못 찾을 때가 잦음. 인기곡 목록은 같은 추천에서 어차피 쓰므로 iTunes 요청이 늘지 않음)
+async function artistIdFromTopTracks(artist) {
+  const key = compact(artist);
+  const tracks = (await getArtistTopTracks(artist, 3).catch(() => [])).filter((track) => compact(track.artist) === key);
+  for (const track of tracks.slice(0, 2)) {
+    // 앞에서 찾으면 더 보내지 않음
+    const hit = await lookupRecording(track.artist, track.title).catch(() => null);
+    const ids = toArray(hit?.artist_mbids).filter((value) => MBID.test(String(value)));
+    if (ids.length === 1) return ids[0]; // 여러 가수가 함께 부른 곡이면 누가 누구인지 알 수 없어서 넘어감
+  }
+  return null;
+}
+
+// 가수 이름 → MusicBrainz ID (못 찾으면 null)
+async function lookupArtistId(artist) {
+  const key = compact(artist);
+  if (!key) return null;
+  if (artistIds.has(key)) return artistIds.get(key);
+  let id = null;
+  try {
+    id = await artistIdFromSearch(artist);
+  } catch {
+    id = null; // 바쁨·네트워크 오류: 아래 방법으로 한 번 더
+  }
+  if (!id) id = await artistIdFromTopTracks(artist);
+  if (id) artistIds.set(key, id);
   return id;
 }
 

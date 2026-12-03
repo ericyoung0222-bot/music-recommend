@@ -8,8 +8,8 @@
 import { initLayout } from '../layout.js';
 import { $, $$, setText, setState, setDisabled, setBusy } from '../utils/dom.js';
 import { debounce } from '../utils/debounce.js';
-import { searchTracks, getMusicErrorMessage } from '../music-api.js?v=20261203b';
-import { getRecommendations } from '../recommend.js?v=20261203b';
+import { searchTracks, getMusicErrorMessage } from '../music-api.js?v=20261203c';
+import { getRecommendations } from '../recommend.js?v=20261203c';
 import { showStatus, clearStatus } from '../components/status.js';
 import { showToast } from '../components/toast.js';
 // ?v=: 폰 브라우저가 고치기 전 파일을 캐시에서 계속 쓰지 않도록 (바꿀 때마다 숫자 갱신)
