@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <!-- 보안: 허용한 출처에서만 스크립트·이미지·연결을 허용 (docs/SECURITY.md 참고) -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-acImYmhkxfbvgjqk1yJZsL5uMgyIj7hFqfQusnFriDQ=' https://www.gstatic.com/firebasejs/13.4.0/ https://apis.google.com/js/api.js https://apis.google.com/_/scs/abc-static/_/js/; script-src-attr 'none'; style-src 'self'; style-src-attr 'none'; img-src 'self' https://lastfm.freetls.fastly.net https://lastfm-img.freetls.fastly.net https://lh3.googleusercontent.com; font-src 'self'; connect-src 'self' https://ws.audioscrobbler.com/2.0/ https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com; frame-src https://my-friend-claude.firebaseapp.com/__/auth/; form-action 'self'; base-uri 'none'; object-src 'none'; require-trusted-types-for 'script'; trusted-types gokchatgi-partials firebase-js-sdk-policy gapi#gapi goog#html">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-acImYmhkxfbvgjqk1yJZsL5uMgyIj7hFqfQusnFriDQ=' https://www.gstatic.com/firebasejs/13.4.0/ https://apis.google.com/js/api.js https://apis.google.com/_/scs/abc-static/_/js/; script-src-attr 'none'; style-src 'self'; style-src-attr 'none'; img-src 'self' https://lastfm.freetls.fastly.net https://lastfm-img.freetls.fastly.net https://lh3.googleusercontent.com https://is1-ssl.mzstatic.com https://is2-ssl.mzstatic.com https://is3-ssl.mzstatic.com https://is4-ssl.mzstatic.com https://is5-ssl.mzstatic.com https://coverartarchive.org https://archive.org https://*.archive.org; font-src 'self'; connect-src 'self' https://itunes.apple.com/search https://labs.api.listenbrainz.org/ https://musicbrainz.org/ws/2/ https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com; frame-src https://my-friend-claude.firebaseapp.com/__/auth/; form-action 'self'; base-uri 'none'; object-src 'none'; require-trusted-types-for 'script'; trusted-types gokchatgi-partials firebase-js-sdk-policy gapi#gapi goog#html">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>곡찾기 · 좋아하는 곡으로 새 음악 추천받기</title>
   <meta name="description" content="좋아하는 곡 3~5개를 고르면 비슷한 곡을 추천해 주는 음악 추천 & 플레이리스트 서비스">
@@ -23,7 +23,7 @@
   <main id="main" class="page container" tabindex="-1">
     <section class="hero">
       <h1 class="hero__title">좋아하는 곡 3~5개로<br>새로운 음악을 찾아보세요</h1>
-      <p class="hero__desc">고른 곡과 분위기가 비슷한 곡을 Last.fm 데이터로 추천해 드려요. 마음에 드는 곡은 플레이리스트에 담고 별점도 남길 수 있어요.</p>
+      <p class="hero__desc">고른 곡과 분위기가 비슷한 곡을 ListenBrainz의 공개 청취 데이터로 추천해 드려요. 마음에 드는 곡은 플레이리스트에 담고 별점도 남길 수 있어요.</p>
       <div class="hero__actions">
         <a class="btn btn--primary" href="recommend.html">추천 시작하기</a>
         <a class="btn btn--secondary" href="login.html" data-js="hero-login">구글로 로그인</a>

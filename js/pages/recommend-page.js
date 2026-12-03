@@ -8,16 +8,15 @@
 import { initLayout } from '../layout.js';
 import { $, $$, setText, setState, setDisabled, setBusy } from '../utils/dom.js';
 import { debounce } from '../utils/debounce.js';
-import { isLastfmConfigured } from '../config.js';
-import { searchTracks, getLastfmErrorMessage } from '../lastfm.js?v=20261203a';
-import { getRecommendations } from '../recommend.js?v=20261203a';
+import { searchTracks, getMusicErrorMessage } from '../music-api.js?v=20261203b';
+import { getRecommendations } from '../recommend.js?v=20261203b';
 import { showStatus, clearStatus } from '../components/status.js';
 import { showToast } from '../components/toast.js';
 // ?v=: 폰 브라우저가 고치기 전 파일을 캐시에서 계속 쓰지 않도록 (바꿀 때마다 숫자 갱신)
 import { renderSuggestion, bindSuggestionList } from '../components/suggestion.js?v=20261123c';
 import { renderChip } from '../components/chip.js';
 // ?v=: 새 기능(setCardAdded)을 쓰므로 폰에 남은 옛 파일 대신 새 파일을 받게 함
-import { renderTrackCard, getRatingSlot, setCardAdded } from '../components/track-card.js?v=20261129a';
+import { renderTrackCard, getRatingSlot, setCardAdded } from '../components/track-card.js?v=20261203b';
 import { makeTrackKey } from '../utils/track-key.js';
 
 const MIN_SEEDS = 3;
@@ -110,10 +109,10 @@ function renderSeeds() {
     : `${count} / ${MAX_SEEDS}곡 선택 (최소 ${MIN_SEEDS}곡)`;
 
   // 추천 중에는 곡을 바꿔도 버튼이 다시 켜지지 않게 (두 번 실행되어 결과가 뒤섞이는 것 방지)
-  setDisabled(el.submit, count < MIN_SEEDS || !isLastfmConfigured() || state.recommending);
+  setDisabled(el.submit, count < MIN_SEEDS || state.recommending);
 
   const full = count >= MAX_SEEDS;
-  setDisabled(el.searchInput, full || !isLastfmConfigured());
+  setDisabled(el.searchInput, full);
   el.searchInput.placeholder = full ? `${MAX_SEEDS}곡을 모두 골랐어요` : state.defaultPlaceholder;
 
   saveSeeds();
@@ -248,7 +247,7 @@ const runSearch = debounce(async (query) => {
     setSuggestionsOpen(false);
     showStatus(el.searchStatus, {
       type: 'error',
-      message: getLastfmErrorMessage(error),
+      message: getMusicErrorMessage(error),
       onRetry: () => runSearch(query),
     });
   } finally {
@@ -434,7 +433,7 @@ async function runRecommend() {
     clearStatus(el.resultsStatus);
     const notes = [`${tracks.length}곡을 추천해요.`];
     if (usedFallback || augmentedSeeds) {
-      notes.push('Last.fm에 비슷한 곡 정보가 적은 곡이 있어서, 그 가수와 비슷한 가수의 인기곡도 함께 담았어요.');
+      notes.push('비슷한 곡 정보가 적은 곡이 있어서, 그 가수와 비슷한 가수의 인기곡도 함께 담았어요.');
     }
     if (failedSeeds) notes.push(`고른 곡 중 ${failedSeeds}곡은 정보를 가져오지 못했어요.`);
     if (excludeKeys.size) notes.push('내가 2점 이하로 평가한 곡은 뺐어요.');
@@ -447,14 +446,14 @@ async function runRecommend() {
     setState(el.resultsSection, 'is-error', true);
     showStatus(el.resultsStatus, {
       type: 'error',
-      message: getLastfmErrorMessage(error),
+      message: getMusicErrorMessage(error),
       onRetry: runRecommend,
     });
   } finally {
     setState(el.resultsSection, 'is-loading', false);
     state.recommending = false;
     setBusy(el.submit, false);
-    setDisabled(el.submit, state.seeds.length < MIN_SEEDS || !isLastfmConfigured());
+    setDisabled(el.submit, state.seeds.length < MIN_SEEDS);
   }
 }
 
@@ -524,20 +523,13 @@ async function main() {
   cacheElements();
   state.defaultPlaceholder = el.searchInput.placeholder;
 
-  if (!isLastfmConfigured()) {
-    showStatus(el.configStatus, {
-      type: 'error',
-      message: 'Last.fm API 키가 아직 설정되지 않았어요. README의 "Last.fm API 키 발급"을 보고 js/config.js에 키를 넣어 주세요.',
-    });
-  }
-
   state.seeds = loadSeeds();
   renderSeeds();
   bindEvents();
 
   // 로그인하고 돌아왔거나 새로고침한 경우: 보던 추천 결과를 다시 보여 줌
-  // (Last.fm 응답은 이 탭에 저장해 둔 것을 다시 쓰므로 추가 요청은 거의 없음)
-  if (readResultsFlag() && state.seeds.length >= MIN_SEEDS && isLastfmConfigured()) runRecommend();
+  // (음악 정보 응답은 이 탭에 저장해 둔 것을 다시 쓰므로 추가 요청은 거의 없음)
+  if (readResultsFlag() && state.seeds.length >= MIN_SEEDS) runRecommend();
   // 로그인·평점 기능은 미리 불러 두기 (실패해도 검색·추천은 그대로)
   loadAccount();
 }

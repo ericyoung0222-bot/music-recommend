@@ -1,9 +1,9 @@
 // =====================================================================
-// 추천 알고리즘 (화면과 상관없는 순수 계산 + Last.fm 호출)
+// 추천 알고리즘 (화면과 상관없는 순수 계산 + 음악 정보 API 호출, js/music-api.js)
 //
-// 1. 입력곡마다 track.getSimilar(limit=50) 호출
-// 2. [곡마다 보충] 비슷한 곡이 10개 미만인 입력곡은 (국내곡에 흔함)
-//    그 가수의 인기곡 + 비슷한 가수(artist.getSimilar)의 인기곡으로 후보를 채움
+// 1. 입력곡마다 비슷한 곡(ListenBrainz, 최대 50곡)을 가져옴
+// 2. [곡마다 보충] 비슷한 곡이 10개 미만인 입력곡은 (MusicBrainz에서 곡을 못 찾은 국내곡에 흔함)
+//    그 가수의 인기곡 + 비슷한 가수의 인기곡(iTunes)으로 후보를 채움
 //    보충곡 점수 = 가수 match × 0.3 (입력곡 가수 자신은 match 1로 봄)
 // 3. [곡마다 점수 맞추기] 입력곡마다 가장 높은 점수가 1이 되도록 나눠서,
 //    정보가 많은 곡 하나가 결과를 독차지하지 않게 함
@@ -16,7 +16,7 @@
 
 import {
   getSimilarTracks, getSimilarArtists, getArtistTopTracks, getTrackInfo,
-} from './lastfm.js?v=20261203a';
+} from './music-api.js?v=20261203b';
 import { makeTrackKey } from './utils/track-key.js';
 import { mapLimit } from './utils/async.js';
 
@@ -27,10 +27,10 @@ export const RECOMMEND_OPTIONS = {
   maxPerArtist: 2,         // 같은 가수 최대 곡 수
   minResults: 5,           // 이보다 적으면 전체 보충
   seedMinSimilar: 10,      // 입력곡의 비슷한 곡이 이보다 적으면 그 곡만 따로 보충
-  fallbackArtistLimit: 5,  // 보충: 비슷한 가수 수
+  fallbackArtistLimit: 4,  // 보충: 비슷한 가수 수 (iTunes는 1분에 20번쯤까지만 받아서 적게)
   fallbackTopTracks: 3,    // 보충: 가수마다 인기곡 수
   fallbackWeight: 0.3,     // 보충곡 점수 = 가수 match × 이 값
-  concurrency: 3,          // 동시에 보내는 API 요청 수 (Last.fm 서버 부담 줄이기)
+  concurrency: 3,          // 동시에 보내는 API 요청 수 (무료 서비스 부담 줄이기)
 };
 
 // 가수 이름 비교용 (괄호 안 별칭, 공백, 대소문자 무시: "DAY6 (Even of Day)" → "day6")
@@ -208,7 +208,7 @@ async function addGlobalFallback(seeds, table, options) {
   addSeedCandidates(table, candidates, 'global');
 }
 
-// 앨범 이미지가 없는 곡은 track.getInfo로 한 번 더 찾아봄 (실패해도 무시)
+// 앨범 이미지가 없는 곡은 iTunes에서 한 번 더 찾아봄 (실패하거나 요청 한도 때문에 건너뛰어도 무시)
 async function fillMissingImages(tracks, options) {
   const missing = tracks.filter((track) => !track.image);
   await mapLimit(missing, options.concurrency, async (track) => {

@@ -11,6 +11,14 @@ import { $, setText, setLink, setImage, setState } from '../utils/dom.js';
 
 const DEFAULT_ALBUM_IMAGE = 'assets/default-album.svg';
 
+// 곡 정보 링크로 허용하는 사이트 (호스트 → 링크 글자)
+const SOURCE_SITES = {
+  'music.apple.com': 'Apple Music',
+  'musicbrainz.org': 'MusicBrainz',
+  'www.last.fm': 'Last.fm',
+  'last.fm': 'Last.fm',
+};
+
 // 유튜브 검색 주소 만들기
 export function youtubeSearchUrl({ artist, title }) {
   return `https://www.youtube.com/results?search_query=${encodeURIComponent(`${artist} ${title}`)}`;
@@ -39,8 +47,13 @@ export function renderTrackCard(track, { onAdd, onRemove, meta } = {}) {
   const metaEl = setText(card, 'card-meta', meta || '');
   if (metaEl) metaEl.hidden = !meta;
 
-  const lastfmLink = setLink(card, 'card-lastfm-link', track.url, { hosts: ['www.last.fm', 'last.fm'] });
-  lastfmLink?.setAttribute('aria-label', `${track.title} Last.fm에서 보기 (새 창)`);
+  // 곡 정보 링크: 새로 찾은 곡은 Apple Music·MusicBrainz, 예전에 저장한 곡은 Last.fm 주소
+  const sourceLink = setLink(card, 'card-lastfm-link', track.url, { hosts: Object.keys(SOURCE_SITES) });
+  if (sourceLink && !sourceLink.hidden) {
+    const site = SOURCE_SITES[new URL(sourceLink.href).hostname];
+    sourceLink.textContent = site;
+    sourceLink.setAttribute('aria-label', `${track.title} ${site}에서 보기 (새 창)`);
+  }
   const youtubeLink = setLink(card, 'card-youtube-link', youtubeSearchUrl(track), { hosts: ['www.youtube.com'] });
   youtubeLink?.setAttribute('aria-label', `${track.title} 유튜브에서 찾기 (새 창)`);
 

@@ -14,7 +14,7 @@ import {
 import { showStatus, clearStatus } from '../components/status.js';
 import { showToast } from '../components/toast.js';
 import { confirmModal } from '../components/modal.js';
-import { renderTrackCard, getRatingSlot } from '../components/track-card.js';
+import { renderTrackCard, getRatingSlot } from '../components/track-card.js?v=20261203b';
 import { getMyRatingsMap } from '../rating.js';
 import { mountTrackRating } from '../rating-ui.js';
 

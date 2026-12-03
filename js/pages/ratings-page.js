@@ -11,7 +11,7 @@ import { protectPage } from '../auth.js';
 import { listMyRatings } from '../rating.js';
 import { mountTrackRating } from '../rating-ui.js';
 import { showStatus, clearStatus } from '../components/status.js';
-import { renderTrackCard, getRatingSlot } from '../components/track-card.js';
+import { renderTrackCard, getRatingSlot } from '../components/track-card.js?v=20261203b';
 
 const el = {};
 const state = { user: null, ratings: [], sort: 'recent', loaded: false };

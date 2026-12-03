@@ -371,7 +371,10 @@ test('CSP가 "기본 차단 + Trusted Types"를 유지함 (보안 설정을 느�
     if (k === 'trusted-types') continue;
     for (const s of sources) {
       if (s === '*' || /^(https?:|data:|blob:|wss?:)$/i.test(s)) problems.push(`${k}: ${s} — 전체 허용은 안 돼요`);
-      if (/^https?:\/\/\*/.test(s)) problems.push(`${k}: ${s} — 와일드카드(*) 호스트는 안 돼요 (정확한 호스트만)`);
+      // 예외 하나: 앨범 이미지(Cover Art Archive)는 archive.org의 여러 저장 서버(예: dn710009.ca.archive.org)로
+      // 넘겨져서 호스트를 미리 알 수 없음. 이미지(img-src)에만, 이 호스트에만 허용 (이미지는 코드를 실행할 수 없음)
+      const allowedWildcard = k === 'img-src' && s === 'https://*.archive.org';
+      if (/^https?:\/\/\*/.test(s) && !allowedWildcard) problems.push(`${k}: ${s} — 와일드카드(*) 호스트는 안 돼요 (정확한 호스트만)`);
       if (/^http:/.test(s)) problems.push(`${k}: ${s} — https 주소만 허용해요`);
     }
   }
@@ -386,9 +389,10 @@ test('CSP가 "기본 차단 + Trusted Types"를 유지함 (보안 설정을 느�
     'script-src-attr': "'none'",
     'style-src': "'self'",
     'style-src-attr': "'none'",
-    'img-src': "'self' https://lastfm.freetls.fastly.net https://lastfm-img.freetls.fastly.net https://lh3.googleusercontent.com",
+    // Last.fm 이미지 주소는 예전에 저장한 플레이리스트·평점의 앨범 이미지 때문에 남겨 둠
+    'img-src': "'self' https://lastfm.freetls.fastly.net https://lastfm-img.freetls.fastly.net https://lh3.googleusercontent.com https://is1-ssl.mzstatic.com https://is2-ssl.mzstatic.com https://is3-ssl.mzstatic.com https://is4-ssl.mzstatic.com https://is5-ssl.mzstatic.com https://coverartarchive.org https://archive.org https://*.archive.org",
     'font-src': "'self'",
-    'connect-src': "'self' https://ws.audioscrobbler.com/2.0/ https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com",
+    'connect-src': "'self' https://itunes.apple.com/search https://labs.api.listenbrainz.org/ https://musicbrainz.org/ws/2/ https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com",
     'frame-src': 'https://my-friend-claude.firebaseapp.com/__/auth/',
     'form-action': "'self'",
     'base-uri': "'none'",

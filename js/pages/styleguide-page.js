@@ -1,13 +1,13 @@
 // =====================================================================
 // 스타일 가이드 페이지(styleguide.html) 동작
-// 로그인/Firebase/Last.fm 없이, 실제 컴포넌트 함수에 가짜 데이터를 넣어 모든 상태를 보여줍니다.
+// 로그인/Firebase/음악 정보 API 없이, 실제 컴포넌트 함수에 가짜 데이터를 넣어 모든 상태를 보여줍니다.
 // =====================================================================
 
 import { initLayout, renderHeaderUser } from '../layout.js';
 import { $, setText, setState } from '../utils/dom.js';
 import { makeTrackKey } from '../utils/track-key.js';
 import { cloneTemplate } from '../components/templates.js';
-import { renderTrackCard, getRatingSlot, setCardAdded } from '../components/track-card.js?v=20261129a';
+import { renderTrackCard, getRatingSlot, setCardAdded } from '../components/track-card.js?v=20261203b';
 import { showAddedHud } from '../components/added-hud.js';
 import { renderSuggestion } from '../components/suggestion.js';
 import { renderChip } from '../components/chip.js';
@@ -65,7 +65,7 @@ function renderSearchDemo() {
   showStatus($('sg-search-empty'), { type: 'empty', message: '검색 결과가 없어요. 영어 제목이나 다른 표기로도 검색해 보세요.' });
   showStatus($('sg-search-error'), {
     type: 'error',
-    message: '인터넷 연결을 확인해 주세요. Last.fm에 연결하지 못했어요.',
+    message: '인터넷 연결을 확인해 주세요. 음악 정보 서비스에 연결하지 못했어요.',
     onRetry: () => showToast('(예시) 다시 시도'),
   });
 }
@@ -159,7 +159,7 @@ function renderStatusDemo() {
   });
   showStatus($('sg-status-error'), {
     type: 'error',
-    message: 'Last.fm에서 정보를 가져오지 못했어요. 잠시 후 다시 시도해 주세요.',
+    message: '음악 정보를 가져오지 못했어요. 잠시 후 다시 시도해 주세요.',
     onRetry: () => showToast('(예시) 다시 시도'),
   });
 }
