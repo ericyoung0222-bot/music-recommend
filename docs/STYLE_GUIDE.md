@@ -200,7 +200,7 @@ JS로 그려지는 컴포넌트는 모두 `partials/templates.html`에 원본이
       <p class="card__subtitle" data-js="card-artist"></p>
       <p class="card__meta" data-js="card-meta"></p>                 ← 날짜 (없으면 숨김)
       <p class="card__links">
-        <a class="card__link" data-js="card-lastfm-link">Last.fm</a>
+        <a class="card__link" data-js="card-lastfm-link">곡 정보</a> <!-- JS가 "Apple Music"·"MusicBrainz"·"Last.fm" 중 하나로 바꿈 -->
         <a class="card__link" data-js="card-youtube-link">YouTube에서 찾기</a>
       </p>
       <div class="card__rating" data-js="card-rating"></div>        ← 별점이 들어가는 자리

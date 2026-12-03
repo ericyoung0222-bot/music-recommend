@@ -1,6 +1,6 @@
 # 보안 정리 (SECURITY)
 
-곡찾기는 서버 없이 GitHub Pages에 올린 **정적 사이트**입니다. 브라우저가 Last.fm과 Firebase에 직접 요청하므로, "브라우저에 있는 코드는 누구나 보고 고칠 수 있다"는 전제에서 보안을 설계했습니다. 데이터 보호는 **Firestore 보안 규칙**(서버에서 실행됨)이 맡고, 화면 쪽은 **XSS 방어·CSP·주소 검사**로 피해를 줄입니다.
+곡찾기는 서버 없이 GitHub Pages에 올린 **정적 사이트**입니다. 브라우저가 음악 정보 API(iTunes·ListenBrainz·MusicBrainz, 모두 키 없음)와 Firebase에 직접 요청하므로, "브라우저에 있는 코드는 누구나 보고 고칠 수 있다"는 전제에서 보안을 설계했습니다. 데이터 보호는 **Firestore 보안 규칙**(서버에서 실행됨)이 맡고, 화면 쪽은 **XSS 방어·CSP·주소 검사**로 피해를 줄입니다.
 
 > 용어
 > - **보안 규칙(Firestore Security Rules)**: Firebase 서버가 모든 읽기/쓰기 요청마다 검사하는 조건. 브라우저 코드를 고쳐도 피할 수 없음
@@ -46,7 +46,7 @@
 - 곡 제목·가수·플레이리스트 이름 등 **사용자 입력과 API 응답은 모두 `textContent`로** 화면에 넣습니다(`js/utils/dom.js` `setText`). HTML로 해석되지 않으므로 `<script>`가 들어 있어도 글자로만 보입니다.
 - 글자를 HTML로 바꾸는 곳은 **두 곳뿐**입니다: 헤더·푸터를 넣는 `innerHTML`(`js/layout.js`)과 템플릿 파일을 읽는 `DOMParser`(`js/components/templates.js`). 둘 다 `js/utils/trusted-html.js`의 **Trusted Types 정책**(`gokchatgi-partials`)이 같은 출처의 고정 파일 3개(`partials/header.html`·`footer.html`·`templates.html`)를 받아 검사한 결과만 넣을 수 있습니다. (검사 규칙 `js/utils/partial-guard.js`는 살균기가 아니라 파일이 바뀐 것을 알아채는 장치입니다.)
 - **Trusted Types 강제**: CSP의 `require-trusted-types-for 'script'` 때문에, 그 밖의 코드가 `innerHTML`·`document.write`·`DOMParser`·`script.src` 등에 일반 글자를 넣으면 브라우저가 오류를 내고 막습니다. 즉 누군가 실수로 위험한 코드를 추가해도 DOM XSS가 되지 않습니다. (Chrome/Edge 83+, Safari 26+, Firefox 148+. 그보다 옛 브라우저에서는 위의 검사와 PR 자동 검사의 "위험 코드 금지"만 적용됩니다.)
-- 링크 주소는 `http:`/`https:`만 허용합니다(`js/utils/dom.js` `safeUrl`). `javascript:` 같은 주소는 링크를 숨깁니다. 곡 카드의 "Last.fm"·"YouTube" 링크는 그 사이트의 https 주소일 때만 보입니다(`safeHostUrl`) — API 응답이나 저장된 값이 조작돼도 다른 사이트로 보내지 않습니다.
+- 링크 주소는 `http:`/`https:`만 허용합니다(`js/utils/dom.js` `safeUrl`). `javascript:` 같은 주소는 링크를 숨깁니다. 곡 카드의 곡 정보 링크(Apple Music·MusicBrainz, 예전에 저장한 곡은 Last.fm)와 "YouTube" 링크는 그 사이트의 https 주소일 때만 보입니다(`safeHostUrl`, 허용 호스트는 `js/components/track-card.js`의 `SOURCE_SITES`) — API 응답이나 저장된 값이 조작돼도 다른 사이트로 보내지 않습니다.
 - 저장소(sessionStorage)에서 읽은 값과 캐시된 API 응답은 모양을 확인하고 필요한 글자만 다시 담아 씁니다.
 - 컴포넌트 HTML은 `partials/templates.html`의 `<template>`을 복사해 쓰므로, JS 안에서 HTML 문자열을 이어 붙이지 않습니다.
 
@@ -61,8 +61,8 @@
 | `default-src` | `'none'` | **기본은 전부 차단**하고, 필요한 것만 아래에서 하나씩 허용 |
 | `script-src` | `'self'`, `'sha256-…'`, `https://www.gstatic.com/firebasejs/13.4.0/`, `https://apis.google.com/js/api.js`, `https://apis.google.com/_/scs/abc-static/_/js/` | 우리 JS, import map(아래 1-10)의 해시, Firebase SDK, 구글 로그인 스크립트. **호스트 전체가 아니라 경로까지** 지정 — `www.gstatic.com`·`apis.google.com`에는 CSP 우회에 쓰이는 다른 스크립트(AngularJS, 콜백 주소)가 있기 때문 |
 | `script-src-attr`, `style-src-attr` | `'none'` | `onclick=`, `style=` 같은 인라인 속성 차단 |
-| `connect-src` | `'self'`, `https://ws.audioscrobbler.com/2.0/`, `https://identitytoolkit.googleapis.com`, `https://securetoken.googleapis.com`, `https://firestore.googleapis.com` | Last.fm API, Firebase 로그인·토큰 갱신·Firestore. `*.googleapis.com` 와일드카드를 쓰지 않음 — 다른 사람의 Google 저장소로 데이터를 빼돌리는 길을 막으려고. (세 호스트는 Firebase SDK 13.4.0 소스에서 확인) |
-| `img-src` | `'self'`, `https://lastfm.freetls.fastly.net`, `https://lastfm-img.freetls.fastly.net`, `https://lh3.googleusercontent.com` | 앨범 이미지(실제 Last.fm 응답에서 확인한 도메인), 구글 프로필 사진 |
+| `connect-src` | `'self'`, `https://itunes.apple.com/search`, `https://labs.api.listenbrainz.org/`, `https://musicbrainz.org/ws/2/`, `https://identitytoolkit.googleapis.com`, `https://securetoken.googleapis.com`, `https://firestore.googleapis.com` | 음악 정보 API(경로까지 지정), Firebase 로그인·토큰 갱신·Firestore. `*.googleapis.com` 와일드카드를 쓰지 않음 — 다른 사람의 Google 저장소로 데이터를 빼돌리는 길을 막으려고. (세 호스트는 Firebase SDK 13.4.0 소스에서 확인) |
+| `img-src` | `'self'`, `https://lastfm.freetls.fastly.net`, `https://lastfm-img.freetls.fastly.net`, `https://lh3.googleusercontent.com`, `https://is1-ssl.mzstatic.com` ~ `https://is5-ssl.mzstatic.com`, `https://coverartarchive.org`, `https://archive.org`, `https://*.archive.org` | iTunes 앨범 이미지, Cover Art Archive 앨범 이미지, 예전에 저장한 곡의 Last.fm 이미지, 구글 프로필 사진. **와일드카드 예외 하나**: Cover Art Archive는 이미지를 archive.org의 저장 서버(예: `dn710009.ca.archive.org`)로 넘겨 보내는데 서버 이름을 미리 알 수 없어서 `*.archive.org`를 이미지에만 허용 (이미지는 코드를 실행할 수 없음, 계약 검사가 이 한 항목만 예외로 둠) |
 | `frame-src` | `https://my-friend-claude.firebaseapp.com/__/auth/` | Firebase 로그인 보조 iframe (그 경로만) |
 | `style-src`, `font-src` | `'self'` | 인라인 스타일·외부 글꼴 없음 |
 | `object-src`, `base-uri` | `'none'` | 플러그인 차단, `<base>` 바꿔치기 차단 |
@@ -77,7 +77,7 @@
 
 ### 1-6. 외부 링크
 
-새 창으로 여는 외부 링크(Last.fm, YouTube 검색, 소스 코드, Firebase)는 모두 `rel="noopener noreferrer"`를 붙여, 열린 페이지가 우리 페이지를 조작하거나 주소를 넘겨받지 못하게 했습니다.
+새 창으로 여는 외부 링크(Apple Music·MusicBrainz·Last.fm 곡 정보, YouTube 검색, 소스 코드, 푸터의 데이터 출처, Firebase)는 모두 `rel="noopener noreferrer"`를 붙여, 열린 페이지가 우리 페이지를 조작하거나 주소를 넘겨받지 못하게 했습니다.
 
 ### 1-7. API 키 제한 (Google Cloud 콘솔)
 
@@ -186,7 +186,8 @@ Firebase SDK는 Google CDN에서 받아 옵니다. CDN의 파일이 바뀌거나
 
 | 한계 | 왜 남았나 | 줄이는 방법 |
 |---|---|---|
-| **Last.fm API 키가 공개됨** | 서버가 없는 정적 사이트라 브라우저가 Last.fm을 직접 불러야 하고, 그러려면 키가 브라우저 코드에 있어야 함 | 과제용 키를 따로 발급했고, 과제가 끝나면 폐기. 키가 새도 Last.fm 공개 정보 조회만 가능(계정·결제 정보 없음) |
+| **예전 Last.fm API 키가 git 기록에 남음** | 2026년 12월까지 브라우저가 Last.fm을 직접 불러서 키가 코드에 있었음 | 지금은 키가 필요 없는 API로 옮겨 코드에서 지움. 키 자체는 Last.fm API 계정 페이지에서 폐기해야 함(Pro 구독이 없어 이미 아무 응답도 받을 수 없음) |
+| **무료 음악 API의 요청 한도** | iTunes는 접속 주소마다 1분에 20번쯤, MusicBrainz는 1초에 1번. 넘으면 한동안 거부됨 | 보충 요청은 1분에 14번에서 멈추고, MusicBrainz는 1.1초 간격으로 한 줄로 보냄. 같은 요청은 탭 안에 캐시. 한도에 걸리면 "1분쯤 뒤에 다시" 안내 |
 | **곡별 평점은 계정 ID(uid)와 점수가 공개 읽기** | 평균과 인원수를 누구나 볼 수 있으려면 `tracks/{곡}/ratings`를 공개해야 함. 문서 ID가 uid라서 "어떤 uid가 몇 점 줬는지"가 보임 | uid는 무작위 문자열이라 이름·이메일과 바로 연결되지 않음(사용자 문서는 본인만 읽기). 완전히 숨기려면 Cloud Functions(서버)로 평균만 따로 계산해야 함 |
 | 여러 계정을 만들면 한 곡의 평균을 조작할 수 있음 | 계정마다 1표인 구조라, 구글 계정을 여러 개 쓰는 사람은 막을 수 없음 | App Check(아래), 서버에서 이상 패턴 감지 |
 | 플레이리스트 `tracks` 배열 **안쪽 전체**는 검사하지 못함 | 보안 규칙 언어에 반복문이 없어서 배열 원소를 하나씩 검사할 수 없음. 새로 담는 마지막 곡만 검사 | 곡을 배열 대신 하위 컬렉션(`playlists/{id}/tracks/{key}`)으로 바꾸면 곡마다 검사 가능 |
@@ -212,7 +213,8 @@ Firebase SDK는 Google CDN에서 받아 옵니다. CDN의 파일이 바뀌거나
 - Cloud Functions로 평균을 서버에서 계산하고 곡별 평점을 비공개로 전환
 - **HSTS preload 등록**: 충분히 운영해 본 뒤 Cloudflare에서 max-age를 12개월로 올리고 Preload를 켠 다음 hstspreload.org에 등록
 - 전환이 자리 잡으면 Firebase 승인된 도메인과 API 키 리퍼러에서 예전 주소 `ericyoung0222-bot.github.io` 제거
-- 과제 종료 후: Last.fm 키 폐기, Firebase 승인된 도메인에서 `localhost` 제거, API 키 리퍼러에서 `http://localhost:5173/*` 제거
+- 지금 할 일: 예전 Last.fm 키 폐기 (코드에서는 지움)
+- 과제 종료 후: Firebase 승인된 도메인에서 `localhost` 제거, API 키 리퍼러에서 `http://localhost:5173/*` 제거
 
 ---
 

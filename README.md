@@ -12,7 +12,7 @@
 1. [기술 구성](#기술-구성)
 2. [폴더 구조](#폴더-구조)
 3. [로컬에서 실행하기](#로컬에서-실행하기)
-4. [Last.fm API 키 발급](#lastfm-api-키-발급)
+4. [음악 정보 API (키 없음)](#음악-정보-api-키-없음)
 5. [Firebase 설정](#firebase-설정)
 6. [GitHub Pages 배포](#github-pages-배포)
 7. [팀원 안내 (CSS 담당)](#팀원-안내-css-담당)
@@ -26,7 +26,7 @@
 | 구분 | 사용 기술 |
 |---|---|
 | 화면 | 순수 HTML / CSS / JavaScript (ES Modules), 프레임워크·빌드 도구 없음 |
-| 음악 데이터 | [Last.fm API](https://www.last.fm/api) (`track.search`, `track.getSimilar`, `artist.getSimilar`, `artist.getTopTracks`, `track.getInfo`) |
+| 음악 데이터 | 모두 무료·키 없음: [iTunes Search API](https://performance-partners.apple.com/search-api) (곡 검색·가수 인기곡·앨범 이미지), [ListenBrainz Labs](https://labs.api.listenbrainz.org/) (비슷한 곡·비슷한 가수), [MusicBrainz API](https://musicbrainz.org/doc/MusicBrainz_API) (가수 ID), [Cover Art Archive](https://coverartarchive.org/) (앨범 이미지). 2026년 12월까지는 Last.fm API를 썼으나 Pro(유료) 구독이 필수가 되어 옮김 |
 | 로그인 | Firebase Authentication — 구글 로그인 (`signInWithPopup`) |
 | DB | Cloud Firestore |
 | Firebase SDK | 공식 CDN(gstatic) 모듈 **13.4.0** — `js/firebase.js` 한 곳에서만 import. 파일 해시를 고정해 두어(SRI) 버전을 바꿀 때는 모든 HTML의 import map과 CSP도 함께 바꿔야 함 (`tests/sri.check.mjs` 맨 위 설명) |
@@ -51,11 +51,11 @@ partials/
   footer.html       공통 푸터 + 토스트 알림 자리
   templates.html    JS가 복사해서 쓰는 컴포넌트 HTML (카드, 별점, 모달 등)
 js/
-  config.js         LASTFM_API_KEY, firebaseConfig (처음엔 자리표시자)
+  config.js         firebaseConfig (처음엔 자리표시자)
   firebase.js       Firebase 초기화, auth/db export
   auth.js           로그인/로그아웃, 로그인 상태 구독, 로그인 필요 페이지 보호
   layout.js         공통 헤더/푸터 삽입, 로그인 상태에 따라 메뉴 전환
-  lastfm.js         Last.fm API 호출 래퍼 (sessionStorage 캐시)
+  music-api.js      음악 정보 API 호출 래퍼 (iTunes·ListenBrainz·MusicBrainz, sessionStorage 캐시)
   recommend.js      추천 알고리즘
   playlist.js       플레이리스트 CRUD
   playlist-modal.js "플레이리스트에 추가" 모달 동작
@@ -72,20 +72,20 @@ serve.json          로컬 서버(npx serve) 설정
 
 ### 추천 알고리즘 요약 (`js/recommend.js`)
 
-1. 입력한 곡마다 `track.getSimilar(limit=50, autocorrect=1)` 호출 (동시에 최대 3개 요청)
-2. **곡마다 보충**: 비슷한 곡이 10개 미만인 입력곡은 (한글 제목 국내곡에 흔함) 그 가수와 비슷한 가수(`artist.getSimilar(limit=5)`)의 인기곡(`artist.getTopTracks(limit=3)`)을 후보로 더함. 보충곡 점수 = 가수 match × 0.3 (입력곡 가수 자신은 match 1)
+1. 입력한 곡마다 MusicBrainz 곡 ID를 찾고(ListenBrainz `acr-lookup`), 그 곡과 함께 많이 들은 곡 최대 50곡을 가져옴(`similar-recordings`) (동시에 최대 3개 요청)
+2. **곡마다 보충**: 비슷한 곡이 10개 미만인 입력곡은 (iTunes와 MusicBrainz의 제목 표기가 다른 국내곡에 흔함: iTunes "Through the Night" ↔ MusicBrainz "밤편지") 그 가수와 비슷한 가수 4명(ListenBrainz `similar-artists`)의 인기곡 3곡씩(iTunes)을 후보로 더함. 보충곡 점수 = 가수 match × 0.3 (입력곡 가수 자신은 match 1)
 3. **곡마다 점수 맞추기**: 입력곡마다 가장 높은 점수가 1이 되도록 나눠서, 정보가 많은 곡 하나가 결과를 독차지하지 않게 함
 4. 결과 곡마다 점수를 더하고, 몇 개의 입력곡에서 나왔는지 셈
 5. 입력곡 자체(같은 가수의 다른 표기 포함)와 (로그인했다면) 내가 2점 이하로 준 곡은 제외
 6. 점수 내림차순(동점이면 등장 횟수 순), 같은 곡의 다른 표기(괄호·feat 차이)는 하나만, 같은 가수는 최대 2곡 → 상위 15곡
 7. 그래도 5곡 미만이면 모든 입력곡 가수의 비슷한 가수 인기곡으로 한 번 더 보충
-8. Last.fm은 곡 이미지 대신 회색 별 그림을 주는 경우가 많아서, 결과 곡은 `track.getInfo`로 앨범 이미지를 한 번 더 찾음 (없으면 기본 이미지)
+8. 앨범 이미지: 비슷한 곡은 Cover Art Archive, 인기곡은 iTunes 이미지를 씀. 둘 다 없는 곡만 iTunes에서 한 번 더 찾음 (없으면 기본 이미지)
 
-실제 API로 측정한 결과, 국내 발라드·인디·아이돌·트로트·힙합, 해외 록·팝·힙합·재즈·클래식, J-pop, 국내외 섞기 조합 모두에서 15곡이 나왔습니다.
+**요청 한도**: 모두 무료 서비스라 한도가 있습니다. iTunes는 접속 주소마다 1분에 20번쯤, MusicBrainz는 1초에 1번입니다. 그래서 iTunes는 곡 검색을 빼고 1분에 14번을 넘으면 보충 요청을 건너뛰고, MusicBrainz는 1.1초 간격으로 한 줄로 보냅니다(`js/music-api.js`). 같은 요청은 탭 안에 캐시합니다. 곡 3개(국내 1, 해외 2)로 추천받는 데 iTunes 8번(검색 3 + 보충 5), ListenBrainz 6번, MusicBrainz 1번이 들었습니다.
 
-**곡 검색**: 제목만 입력해도 되고, `밤편지 아이유`, `Lemon 米津玄師`, `Blinding Lights The Weeknd`처럼 "곡 제목 가수"로 입력하면 원하는 곡이 맨 위에 옵니다. (앞뒤 1~2단어를 가수로 가정해 함께 검색하고, 제목·가수가 검색어에 모두 들어 있는 곡 → 청취자 수 순으로 정렬, 청취자 수가 아주 적은 커버/잘못 올라온 곡은 제외)
+**곡 검색**: 제목만 입력해도 되고, "곡 제목 가수"(`Hype Boy NewJeans`, `Blinding Lights The Weeknd`)로 입력하면 그 곡이 맨 위에 옵니다. iTunes 미국 스토어를 쓰기 때문에(한국 스토어는 검색 API 결과가 비어 있음) 국내곡 제목이 영어로 나올 수 있습니다. 예: `밤편지` → "Through the Night — IU". 결과가 없으면 앞이나 뒤 한 단어를 빼고 다시 찾습니다.
 
-추천 결과 정리 규칙(다른 표기 제외, 중복 제거, 가수당 2곡)은 단위 테스트로 확인할 수 있습니다. (Last.fm 호출 없음)
+추천 결과 정리 규칙(다른 표기 제외, 중복 제거, 가수당 2곡)은 단위 테스트로 확인할 수 있습니다. (API 호출 없음)
 
 ```powershell
 node tests/recommend.test.mjs
@@ -117,21 +117,22 @@ ES Modules는 파일을 더블클릭해서(`file://`) 열면 동작하지 않습
 > 폴더의 `serve.json`은 `serve`가 주소의 `.html`을 지우면서 `?id=` 같은 값까지 날려 버리는 것을 막아 줍니다. 지우지 마세요.
 > VS Code의 "Live Server" 확장으로 열어도 됩니다. (단, 주소가 5173이 아니라서 로그인은 안 됩니다)
 
-설정 없이도 열리긴 하지만, 추천에는 Last.fm 키가, 로그인·플레이리스트·평점에는 Firebase 설정이 필요합니다. 설정이 없으면 화면에 안내가 뜹니다.
+곡 검색·추천은 설정 없이 바로 됩니다. 로그인·플레이리스트·평점에는 Firebase 설정이 필요하고, 설정이 없으면 화면에 안내가 뜹니다.
 
-## Last.fm API 키 발급
+## 음악 정보 API (키 없음)
 
-1. [Last.fm](https://www.last.fm/join)에 가입하고 로그인합니다.
-2. [API 계정 만들기](https://www.last.fm/api/account/create) 페이지에서 입력합니다.
-   - Application name: 예) `gokchatgi-class-project`
-   - Application description: 예) `교양 수업 팀 프로젝트용 음악 추천`
-   - Callback URL, Application homepage: 비워 둬도 됩니다.
-3. 만들고 나면 나오는 **API key**를 복사합니다. (Shared secret은 쓰지 않습니다.)
-4. `js/config.js`의 `LASTFM_API_KEY` 값을 바꿉니다.
+곡 검색과 추천에 쓰는 서비스는 모두 무료이고 키가 필요 없습니다. 브라우저가 직접 부르며, 각 서비스가 브라우저 호출(CORS)을 허용합니다.
 
-   ```js
-   export const LASTFM_API_KEY = '여기에_발급받은_키';
-   ```
+| 서비스 | 쓰는 주소 | 하는 일 |
+|---|---|---|
+| iTunes Search API | `https://itunes.apple.com/search` | 곡 검색, 가수 인기곡, 앨범 이미지 |
+| ListenBrainz Labs | `https://labs.api.listenbrainz.org/` (`acr-lookup`, `similar-recordings`, `similar-artists`) | 곡 → MusicBrainz ID, 비슷한 곡, 비슷한 가수 |
+| MusicBrainz API | `https://musicbrainz.org/ws/2/artist` | 가수 이름 → MusicBrainz ID |
+| Cover Art Archive | `https://coverartarchive.org/release/...` (이미지만) | 비슷한 곡의 앨범 이미지 |
+
+새 서비스를 더하려면 모든 HTML의 CSP(`connect-src`, `img-src`)와 `tests/contract.test.mjs`의 `EXPECTED_CSP`를 함께 바꿔야 합니다.
+
+> 2026년 12월 1일부터 Last.fm API는 키 주인이 Pro(유료)를 구독해야 응답해서(오류 33), 위 서비스로 옮겼습니다. 예전에 저장한 플레이리스트·평점의 Last.fm 이미지와 링크는 그대로 보입니다.
 
 ## Firebase 설정
 
@@ -222,7 +223,7 @@ tracks/{trackKey}/ratings/{uid}      { score, updatedAt }
 ## 주의: 공개되는 키
 
 - 이 사이트는 서버가 없는 정적 사이트라서 `js/config.js`의 값은 **누구나 볼 수 있습니다.**
-- **Last.fm 키**는 과제용으로 따로 발급해서 쓰고, 과제가 끝나면 Last.fm API 계정 페이지에서 폐기하세요.
+- 예전에 쓰던 **Last.fm 키**는 코드에서 지웠습니다. Last.fm API 계정 페이지에서 폐기해 두세요(git 기록에는 남아 있음).
 - **Firebase 설정값**은 원래 공개되어도 되는 값입니다. 데이터 보호는 `firestore.rules`가 담당합니다. 규칙을 꼭 적용하세요.
 
 ## 문제 해결
@@ -230,13 +231,13 @@ tracks/{trackKey}/ratings/{uid}      { score, updatedAt }
 | 증상 | 원인 / 해결 |
 |---|---|
 | "불러오는 중…"에서 멈춤, 헤더가 안 보임 | 파일을 더블클릭해서 연 경우입니다. `npx serve . -l 5173`으로 여세요. |
-| 추천 화면에 "Last.fm API 키가 아직 설정되지 않았어요" | `js/config.js`의 `LASTFM_API_KEY`를 넣으세요. |
-| "Last.fm API 키가 올바르지 않아요" | 키를 잘못 복사했습니다. 앞뒤 공백 없이 다시 넣으세요. |
+| "짧은 시간에 요청이 너무 많았어요" | iTunes 요청 한도(1분에 20번쯤)에 걸렸습니다. 1분쯤 뒤에 다시 하세요. |
+| "음악 정보 서비스가 잠시 바빠요" | MusicBrainz·ListenBrainz가 바쁠 때(503) 나옵니다. 잠시 후 다시 하세요. |
 | 로그인 시 "승인된 도메인에 등록되지 않았어요" | Firebase 승인된 도메인에 지금 주소의 도메인을 추가하세요. |
 | 로그인 팝업이 안 뜸 | 브라우저 주소창 옆의 팝업 차단을 해제하세요. |
 | 카카오톡에서 연 링크로 로그인이 안 됨 | 구글 정책상 앱 안 브라우저에서는 로그인이 막힙니다. 화면 안내대로 Chrome/Safari로 여세요. |
 | 저장할 때 "권한이 없어요" | `firestore.rules`를 게시했는지, 로그인했는지 확인하세요. |
-| 국내 곡 추천 결과가 적음 | Last.fm에 정보가 적은 곡입니다. 비슷한 가수의 인기곡으로 자동 보충되며, 영어 표기 제목으로 검색하면 더 잘 찾습니다. |
+| 국내 곡 추천이 가수 위주로 나옴 | iTunes 제목(영어 표기)으로 MusicBrainz에서 곡을 못 찾은 경우입니다. 비슷한 가수의 인기곡으로 자동 보충됩니다. |
 
 ## 사용한 오픈소스·외부 서비스
 
@@ -244,7 +245,11 @@ tracks/{trackKey}/ratings/{uid}      { score, updatedAt }
 |---|---|---|
 | [Firebase JavaScript SDK](https://github.com/firebase/firebase-js-sdk) 13.4.0 | 구글 로그인(Authentication), DB(Cloud Firestore). gstatic CDN에서 불러옴 | [Apache License 2.0](https://github.com/firebase/firebase-js-sdk/blob/main/LICENSE) |
 | [Firebase](https://firebase.google.com/) (Google 서비스) | 인증 서버, Firestore 데이터 저장 | [Firebase 서비스 약관](https://firebase.google.com/terms) |
-| [Last.fm API](https://www.last.fm/api) | 곡 검색, 비슷한 곡·가수, 인기곡, 앨범 이미지 | [Last.fm API 이용약관](https://www.last.fm/api/tos) (음악 데이터 출처로 Last.fm을 표시해야 함 → 푸터에 표시) |
+| [iTunes Search API](https://performance-partners.apple.com/search-api) (Apple) | 곡 검색, 가수 인기곡, 앨범 이미지, 곡 카드의 "Apple Music" 링크 | Apple 이용약관 (출처를 푸터에 표시, 곡마다 Apple Music 링크 제공) |
+| [ListenBrainz](https://listenbrainz.org/) Labs API | 비슷한 곡, 비슷한 가수 | 데이터 [CC0](https://creativecommons.org/publicdomain/zero/1.0/) (MetaBrainz Foundation), 출처를 푸터에 표시 |
+| [MusicBrainz](https://musicbrainz.org/) API | 곡·가수 ID 찾기, 곡 카드의 "MusicBrainz" 링크 | 핵심 데이터 [CC0](https://musicbrainz.org/doc/About/Data_License), 1초에 1번 요청 제한 준수 |
+| [Cover Art Archive](https://coverartarchive.org/) | 비슷한 곡의 앨범 이미지 | 이미지 저작권은 각 권리자에게 있음 (표시용 썸네일만 링크) |
+| ~~Last.fm API~~ | 2026년 12월까지 사용. 예전에 저장한 곡의 이미지·링크만 남아 있음 | [Last.fm API 이용약관](https://www.last.fm/api/tos) |
 | [Firebase CLI (firebase-tools)](https://github.com/firebase/firebase-tools) | 보안 규칙 배포 (개발 도구, 사이트에는 포함 안 됨) | [MIT License](https://github.com/firebase/firebase-tools/blob/main/LICENSE) |
 | [serve](https://github.com/vercel/serve) | 로컬 테스트용 서버 (개발 도구, 사이트에는 포함 안 됨) | [MIT License](https://github.com/vercel/serve/blob/main/license.md) |
 | [GitHub Pages](https://pages.github.com/) | 사이트 배포 | [GitHub Pages 이용 정책](https://docs.github.com/ko/pages/getting-started-with-github-pages/github-pages-limits) |
