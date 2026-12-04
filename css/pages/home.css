@@ -1,58 +1,107 @@
-/* 메인 페이지(index.html) 전용 스타일 — 변수만 사용 */
-
+/* 홈의 문구와 레코드 그림을 같은 격자에 배치한다. */
 .hero {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-  padding: var(--space-7) var(--space-5);
+  display: grid;
+  grid-template-columns: 3fr 2fr;
+  align-items: center;
+  gap: var(--space-5);
+  overflow: hidden;
+  padding: var(--space-7);
   border-radius: var(--radius-lg);
   background: var(--color-primary-soft);
-  text-align: center;
+}
+
+.hero__copy {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
 }
 
 .hero__title {
   font-size: var(--font-size-3xl);
+  line-height: var(--line-height-tight);
 }
 
 .hero__desc {
   max-width: 36em;
-  margin-inline: auto;
   color: var(--color-text-muted);
+  word-break: keep-all;
+  overflow-wrap: anywhere;
 }
 
 .hero__actions {
   display: flex;
   flex-wrap: wrap;
-  justify-content: center;
-  gap: var(--space-3);
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+/* 레이블, 중심 구멍, 홈을 한 장의 레코드로 그린다. */
+.hero::after {
+  content: "";
+  justify-self: center;
+  width: 90%;
+  max-width: calc(var(--space-8) * 4);
+  aspect-ratio: 1;
+  border-radius: var(--radius-pill);
+  box-shadow: var(--shadow-lg);
+  background-image:
+    radial-gradient(circle closest-side, var(--color-surface) 0 3%, var(--color-text) 3% 5%, transparent 5%),
+    radial-gradient(circle closest-side, transparent 0 33%, var(--color-text) 33% 35%, transparent 35%),
+    radial-gradient(circle closest-side at 40% 40%, var(--color-primary-soft) 0 46%, var(--color-primary) 47% 98%, transparent 100%),
+    repeating-radial-gradient(circle closest-side, var(--color-text) 0 var(--space-1), var(--color-hud-bg) var(--space-1) var(--space-2));
+  background-size: 100% 100%, 100% 100%, 36% 36%, 100% 100%;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+
+.steps {
+  margin-top: var(--space-7);
 }
 
 .steps__list {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: var(--space-4);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-5);
 }
 
 .steps__item {
-  padding: var(--space-5);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  background: var(--color-surface);
+  padding-block: var(--space-4);
+  border-top: var(--space-1) solid var(--color-border);
 }
 
 .steps__title {
   margin-bottom: var(--space-2);
+  color: var(--color-primary-hover);
 }
 
 .steps__desc {
   color: var(--color-text-muted);
 }
 
-@media (max-width: 480px) {
+@media (max-width: 640px) {
   .hero {
-    padding: var(--space-6) var(--space-4);
+    grid-template-columns: 1fr;
+    padding: var(--space-5);
   }
+
+  .hero::after {
+    grid-row: 1;
+    justify-self: end;
+    width: var(--space-8);
+  }
+
+  .steps__list {
+    grid-template-columns: 1fr;
+    gap: var(--space-2);
+  }
+}
+
+@media (max-width: 480px) {
   .hero__title {
-    font-size: var(--font-size-2xl);
+    font-size: var(--font-size-3xl);
+  }
+
+  .hero__actions > a {
+    flex: auto;
   }
 }
