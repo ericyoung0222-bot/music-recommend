@@ -118,15 +118,15 @@ JS로 그려지는 컴포넌트는 모두 `partials/templates.html`에 원본이
       <ul class="site-nav__list">
         <li><a class="site-nav__link" data-js="nav-link" data-page="home">홈</a></li> …
       </ul>
-      <div class="site-header__auth">
-        <a class="btn btn--primary btn--small" data-js="login-link">로그인</a>
-        <div class="user-menu" data-js="user-menu" hidden>
-          <img class="user-menu__avatar" data-js="user-avatar">
-          <span class="user-menu__name" data-js="user-name"></span>
-          <button class="btn btn--ghost btn--small" data-js="logout-button">로그아웃</button>
-        </div>
-      </div>
     </nav>
+    <div class="site-header__auth">
+      <a class="btn btn--primary btn--small" data-js="login-link">로그인</a>
+      <div class="user-menu" data-js="user-menu" hidden>
+        <img class="user-menu__avatar" data-js="user-avatar">
+        <span class="user-menu__name" data-js="user-name"></span>
+        <button class="btn btn--ghost btn--small" data-js="logout-button">로그아웃</button>
+      </div>
+    </div>
   </div>
 </header>
 ```

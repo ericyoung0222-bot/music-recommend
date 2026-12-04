@@ -97,10 +97,6 @@
 }
 
 @media (max-width: 480px) {
-  .hero__title {
-    font-size: var(--font-size-3xl);
-  }
-
   .hero__actions > a {
     flex: auto;
   }
