@@ -35,7 +35,8 @@
   margin-top: var(--space-2);
 }
 
-/* 레이블, 중심 구멍, 홈을 한 장의 레코드로 그린다. */
+/* 레코드판 그림: 위에서부터 ① 구멍·레이블·테두리 ② 반사광 ③ 홈 줄, 3겹.
+   모든 층이 정가운데 기준이고, %는 반지름 대비라 크기가 바뀌어도 비율이 같다. */
 .hero::after {
   content: "";
   justify-self: center;
@@ -44,13 +45,25 @@
   aspect-ratio: 1;
   border-radius: var(--radius-pill);
   box-shadow: var(--shadow-lg);
+  background-color: var(--color-vinyl);
   background-image:
-    radial-gradient(circle closest-side, var(--color-surface) 0 3%, var(--color-text) 3% 5%, transparent 5%),
-    radial-gradient(circle closest-side, transparent 0 33%, var(--color-text) 33% 35%, transparent 35%),
-    radial-gradient(circle closest-side at 40% 40%, var(--color-primary-soft) 0 46%, var(--color-primary) 47% 98%, transparent 100%),
-    repeating-radial-gradient(circle closest-side, var(--color-text) 0 var(--space-1), var(--color-hud-bg) var(--space-1) var(--space-2));
-  background-size: 100% 100%, 100% 100%, 36% 36%, 100% 100%;
-  background-position: center;
+    radial-gradient(circle closest-side,
+      var(--color-primary-soft) 0 4.5%,          /* 가운데 구멍 (뒤 배경색이 비쳐 보이게) */
+      var(--color-primary) 5.5% 30.5%,           /* 레이블 */
+      var(--color-primary-hover) 31.5% 32.5%,    /* 레이블 테두리 */
+      var(--color-vinyl-edge) 33.5% 36%,         /* 레이블 둘레 매끈한 띠 */
+      transparent 40% 95%,
+      var(--color-vinyl-edge) 97.5%),            /* 바깥 테두리 */
+    conic-gradient(
+      transparent 0 100deg,
+      var(--color-vinyl-sheen) 135deg,
+      transparent 170deg 280deg,
+      var(--color-vinyl-sheen) 315deg,
+      transparent 350deg),
+    repeating-radial-gradient(circle closest-side,
+      var(--color-vinyl) 0,
+      var(--color-vinyl-groove) 2%,
+      var(--color-vinyl) 4%);
   background-repeat: no-repeat;
 }
 
@@ -88,6 +101,7 @@
     grid-row: 1;
     justify-self: end;
     width: var(--space-8);
+    box-shadow: var(--shadow-md); /* 작은 레코드는 그림자도 가볍게 */
   }
 
   .steps__list {

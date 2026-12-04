@@ -56,6 +56,7 @@
 | `--color-focus` | 키보드 포커스 테두리 |
 | `--color-overlay` | 모달 뒤 어두운 배경 |
 | `--color-hud-bg` | "플레이리스트에 추가됨" 확인 상자 배경 (글자는 `--color-surface`) |
+| `--color-vinyl` / `--color-vinyl-groove` / `--color-vinyl-edge` / `--color-vinyl-sheen` | 메인 화면 레코드판 그림 (바탕·홈 줄·테두리·반사광). `css/pages/home.css`의 `.hero::after`에서만 씀 |
 
 ### 글꼴
 

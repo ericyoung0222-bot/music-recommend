@@ -107,6 +107,11 @@
 .sg-swatch--success-soft .sg-swatch__chip { background: var(--color-success-soft); }
 .sg-swatch--success-strong .sg-swatch__chip { background: var(--color-success-strong); }
 .sg-swatch--hud-bg .sg-swatch__chip { background: var(--color-hud-bg); }
+.sg-swatch--vinyl .sg-swatch__chip { background: var(--color-vinyl); }
+.sg-swatch--vinyl-groove .sg-swatch__chip { background: var(--color-vinyl-groove); }
+.sg-swatch--vinyl-edge .sg-swatch__chip { background: var(--color-vinyl-edge); }
+/* 반사광은 반투명 흰색이라 레코드 바탕 위에 겹쳐 보여 줌 */
+.sg-swatch--vinyl-sheen .sg-swatch__chip { background: linear-gradient(var(--color-vinyl-sheen), var(--color-vinyl-sheen)), var(--color-vinyl); }
 .sg-swatch--focus .sg-swatch__chip { background: var(--color-focus); }
 .sg-swatch--overlay .sg-swatch__chip { background: var(--color-overlay); }
 

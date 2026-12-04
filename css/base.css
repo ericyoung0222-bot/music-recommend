@@ -28,6 +28,10 @@
   --color-focus: #00557a;           /* 키보드 포커스 테두리 */
   --color-overlay: rgba(0, 0, 0, 0.68); /* 모달 뒤 어두운 배경 */
   --color-hud-bg: #193e56; /* "플레이리스트에 추가됨" 확인 상자 배경 (불투명, 글자는 --color-surface) */
+  --color-vinyl: #141a20;           /* 메인 레코드판 바탕 (거의 검정, 살짝 푸른 기) */
+  --color-vinyl-groove: #1d242b;    /* 레코드 홈 줄 (바탕과 아주 조금만 다르게: 과녁 무늬·물결무늬 방지) */
+  --color-vinyl-edge: #232b33;      /* 레이블 둘레 매끈한 띠와 바깥 테두리 */
+  --color-vinyl-sheen: rgba(255, 255, 255, 0.12); /* 레코드판 반사광 */
 
   /* ---------- 폰트 ---------- */
   --font-family-base: system-ui, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", "Noto Sans CJK KR", sans-serif;
