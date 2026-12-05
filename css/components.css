@@ -451,6 +451,7 @@
 }
 
 .chip__label {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -513,6 +514,7 @@
   align-items: center;
   gap: var(--space-3);
   min-height: 44px; /* 기능용: 손가락으로 누르기 쉬운 최소 높이 (줄이지 마세요) */
+  min-width: 0;
   padding: var(--space-2) var(--space-3);
   cursor: pointer;
 }
@@ -635,7 +637,9 @@
   flex-direction: column;
   align-items: center;
   gap: var(--space-3);
+  min-width: 0;
   padding: var(--space-6) var(--space-4);
+  border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
   background: var(--color-surface);
   color: var(--color-text-muted);
@@ -643,28 +647,64 @@
 }
 
 .status__icon {
+  display: grid;
+  place-items: center;
+  flex: none;
   width: 40px;
   height: 40px;
   border-radius: var(--radius-pill);
 }
 
+.status__message {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  font-size: var(--font-size-base);
+}
+
+.status.is-loading {
+  border-color: var(--color-primary);
+  background: var(--color-primary-soft);
+}
+
 .status.is-loading .status__icon {
   border: 4px solid var(--color-primary-soft);
   border-top-color: var(--color-primary);
+  background: var(--color-surface);
   animation: spin 0.8s linear infinite;
 }
 
-.status.is-empty .status__icon {
+.status.is-empty {
+  border-style: dashed;
   background: var(--color-surface-alt);
 }
 
+.status.is-empty .status__icon {
+  border: 2px solid var(--color-text-muted);
+  background: transparent;
+}
+
+.status.is-empty .status__icon::before {
+  content: "";
+  width: var(--space-4);
+  border-top: 2px solid var(--color-text-muted);
+}
+
 .status.is-error {
+  border-color: var(--color-danger);
   background: var(--color-danger-soft);
   color: var(--color-danger);
 }
 
 .status.is-error .status__icon {
   background: var(--color-danger);
+  color: var(--color-surface);
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-bold);
+  line-height: 1;
+}
+
+.status.is-error .status__icon::before {
+  content: "!";
 }
 
 .status__actions {
@@ -677,14 +717,38 @@
 /* 작은 상태 표시: 자리요소에 status-slot--compact를 붙이면 작게 보임 (검색창 아래, 모달 안 등) */
 .status-slot--compact .status {
   flex-direction: row;
-  justify-content: center;
-  padding: var(--space-3);
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  text-align: start;
 }
 
 .status-slot--compact .status__icon {
   width: 20px;
   height: 20px;
   border-width: 3px;
+}
+
+.status-slot--compact .status.is-empty .status__icon::before {
+  width: var(--space-2);
+}
+
+.status-slot--compact .status.is-error .status__icon {
+  font-size: var(--font-size-sm);
+}
+
+.status-slot--compact .status__message {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--font-size-sm);
+}
+
+.status-slot--compact .status__actions {
+  flex: none;
 }
 
 /* =============== 토스트 알림 =============== */
@@ -996,5 +1060,91 @@
   to {
     opacity: 0;
     transform: scale(0.95);
+  }
+}
+
+@media (max-width: 480px) {
+  .chip {
+    min-width: 0;
+  }
+
+  .chip__remove {
+    width: 36px;
+    height: 36px;
+  }
+
+  .suggestions {
+    overflow-x: hidden;
+  }
+
+  .playlist-list {
+    grid-template-columns: 1fr;
+  }
+
+  .playlist-card {
+    min-width: 0;
+  }
+
+  .playlist-card__name,
+  .playlist-card__meta {
+    overflow-wrap: anywhere;
+  }
+
+  .status__actions {
+    width: 100%;
+  }
+
+  .status__actions .btn {
+    flex: 1;
+    min-height: 44px;
+  }
+
+  .modal {
+    max-width: 100%;
+    overflow: auto;
+  }
+
+  .modal__panel,
+  .modal__title,
+  .picker,
+  .picker__button {
+    min-width: 0;
+  }
+
+  .modal__title,
+  .picker__track,
+  .picker__name {
+    overflow-wrap: anywhere;
+  }
+
+  .modal__close {
+    flex: none;
+    width: 44px;
+    height: 44px;
+  }
+
+  .modal__actions .btn,
+  .picker__button {
+    min-height: 44px;
+  }
+
+  .modal__actions .btn {
+    flex: 1;
+  }
+
+  .hud-region {
+    padding: var(--space-4);
+  }
+
+  .added-hud {
+    width: min(280px, 100%);
+    max-width: 100%;
+    min-width: 0;
+  }
+
+  .added-hud__title,
+  .added-hud__name {
+    max-width: 100%;
+    overflow-wrap: anywhere;
   }
 }
