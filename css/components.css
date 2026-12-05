@@ -316,9 +316,10 @@
 }
 
 /* =============== 카드 (곡 카드) =============== */
+/* 칸은 220px 이상: 카드 안 여백을 빼고도 별점 버튼(36px × 5 = 180px)이 줄어들지 않게 */
 .card-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
   gap: var(--space-3);
 }
 
@@ -1132,19 +1133,6 @@
 }
 
 @media (max-width: 480px) {
-  .chip {
-    min-width: 0;
-  }
-
-  .chip__remove {
-    width: 36px;
-    height: 36px;
-  }
-
-  .suggestions {
-    overflow-x: hidden;
-  }
-
   .playlist-list {
     grid-template-columns: 1fr;
   }

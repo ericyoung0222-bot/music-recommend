@@ -40,11 +40,7 @@
   font-size: var(--font-size-sm);
 }
 
-.results .card-grid {
-  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-  gap: var(--space-3);
-}
-
+/* 칸 너비는 공통 카드 목록(220px 이상)을 그대로 씀: 더 좁히면 별점 버튼이 줄어듦 */
 .results .card {
   min-width: 0;
 }
@@ -65,9 +61,6 @@
   .seed-form__actions .btn {
     flex: 1;
     min-height: 44px;
-  }
-  .results .card-grid {
-    grid-template-columns: 1fr;
   }
 
   .results .card-grid {

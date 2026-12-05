@@ -401,8 +401,7 @@ export async function getArtistTopTracks(artist, limit = 3) {
   if (!data) return [];
   return cleanTracks(itunesSongs(data))
     .filter((track) => compact(track.artist).includes(want))
-    .slice(0, limit)
-    .map((track, index) => ({ ...track, popularity: 1000 - index }));
+    .slice(0, limit);
 }
 
 // 곡의 앨범 이미지와 링크 (앨범 이미지가 없는 추천곡에만 씀, 못 찾거나 건너뛰면 null)

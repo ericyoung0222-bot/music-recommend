@@ -9,14 +9,14 @@
 //    정보가 많은 곡 하나가 결과를 독차지하지 않게 함
 // 4. 곡마다 점수를 합산하고, 몇 개의 입력곡에서 나왔는지 셈
 // 5. 입력곡 자체(같은 가수의 다른 표기 포함)와 제외 목록(로그인 시 내가 2점 이하로 준 곡)은 제외
-// 6. 인기 내림차순(iTunes 인기곡 순위. 없으면 기존 점수), 같은 곡의 다른 표기는 하나만,
-//    같은 가수는 최대 5곡, 상위 15곡
+// 6. 점수 내림차순(동점이면 등장 횟수 순), 같은 곡의 다른 표기는 하나만,
+//    같은 가수는 최대 2곡, 상위 15곡
 // 7. 그래도 5곡 미만이면 모든 입력곡 가수의 비슷한 가수 인기곡으로 한 번 더 보충
 // =====================================================================
 
 import {
   getSimilarTracks, getSimilarArtists, getArtistTopTracks, getTrackInfo,
-} from './music-api.js?v=20261205b';
+} from './music-api.js?v=20261203c';
 import { makeTrackKey } from './utils/track-key.js';
 import { mapLimit } from './utils/async.js';
 
@@ -24,11 +24,11 @@ import { mapLimit } from './utils/async.js';
 export const RECOMMEND_OPTIONS = {
   similarLimit: 50,        // 입력곡마다 가져올 비슷한 곡 수
   resultLimit: 15,         // 최종 추천 곡 수
-  maxPerArtist: 5,         // 같은 가수 최대 곡 수 (인기곡이 2곡에서 잘리지 않게)
+  maxPerArtist: 2,         // 같은 가수 최대 곡 수
   minResults: 5,           // 이보다 적으면 전체 보충
   seedMinSimilar: 10,      // 입력곡의 비슷한 곡이 이보다 적으면 그 곡만 따로 보충
   fallbackArtistLimit: 4,  // 보충: 비슷한 가수 수 (iTunes는 1분에 20번쯤까지만 받아서 적게)
-  fallbackTopTracks: 8,    // 보충: 가수마다 인기곡 수
+  fallbackTopTracks: 3,    // 보충: 가수마다 인기곡 수
   fallbackWeight: 0.3,     // 보충곡 점수 = 가수 match × 이 값
   concurrency: 3,          // 동시에 보내는 API 요청 수 (무료 서비스 부담 줄이기)
 };
@@ -78,7 +78,6 @@ function toCandidate(track, rawScore, source) {
     key: track.key || makeTrackKey(track.artist, track.title),
     title: track.title, artist: track.artist, url: track.url, image: track.image,
     rawScore, source,
-    popularity: Number.isFinite(track.popularity) ? track.popularity : 0,
   };
 }
 
@@ -87,14 +86,7 @@ async function topTracksAsCandidates(artists, options, source) {
   const lists = await mapLimit(artists, options.concurrency, async (artist) => {
     try {
       const tracks = await getArtistTopTracks(artist.name, options.fallbackTopTracks);
-      const weight = artist.match || 0;
-      // 고른 가수 본인의 인기곡을 비슷한 가수보다 앞에 둠. 가수 안에서는 iTunes 순위(0이 가장 인기)
-      const band = artist.seedArtist ? 10000 : Math.round(weight * 100);
-      return tracks.map((track) => toCandidate(
-        { ...track, popularity: (track.popularity ?? 0) + band },
-        weight * options.fallbackWeight,
-        source,
-      ));
+      return tracks.map((track) => toCandidate(track, artist.match * options.fallbackWeight, source));
     } catch {
       return [];
     }
@@ -110,7 +102,7 @@ async function seedArtistFallback(seed, options) {
   } catch {
     /* 비슷한 가수를 못 가져와도 입력곡 가수 인기곡은 시도 */
   }
-  const artists = [{ name: seed.artist, match: 1, seedArtist: true }, ...similar];
+  const artists = [{ name: seed.artist, match: 1 }, ...similar];
   return topTracksAsCandidates(artists, options, 'artist');
 }
 
@@ -125,10 +117,14 @@ async function collectSeedCandidates(seed, options) {
   }
 
   let candidates = similar.map((track) => toCandidate(track, track.match, 'similar'));
-  // 인기순: 비슷한 곡이 충분해도 그 가수·비슷한 가수의 인기곡을 항상 후보에 넣음
-  const extra = await seedArtistFallback(seed, options);
-  if (extra.length) candidates = candidates.concat(extra);
-  const augmented = similar.length < options.seedMinSimilar && extra.length > 0;
+  let augmented = false;
+  if (similar.length < options.seedMinSimilar) {
+    const extra = await seedArtistFallback(seed, options);
+    if (extra.length) {
+      candidates = candidates.concat(extra);
+      augmented = true;
+    }
+  }
   // 비슷한 곡 호출도 실패하고 보충도 없으면 이 입력곡은 실패로 취급
   if (error && !candidates.length) throw error;
   return { candidates, augmented };
@@ -149,11 +145,10 @@ function addSeedCandidates(table, candidates, seedIndex) {
   best.forEach((c) => {
     let entry = table.get(c.key);
     if (!entry) {
-      entry = { key: c.key, title: c.title, artist: c.artist, url: c.url, image: c.image, score: 0, count: 0, seeds: new Set(), popularity: 0 };
+      entry = { key: c.key, title: c.title, artist: c.artist, url: c.url, image: c.image, score: 0, count: 0, seeds: new Set() };
       table.set(c.key, entry);
     }
     entry.score += c.rawScore / maxScore;
-    entry.popularity = Math.max(entry.popularity, c.popularity || 0);
     if (!entry.seeds.has(seedIndex)) {
       entry.seeds.add(seedIndex);
       entry.count += 1;
@@ -171,7 +166,7 @@ export function rankCandidates(entries, {
   const seedKeys = seeds.map((s) => ({ titleKey: titleKey(s.title), artistKey: artistKey(s.artist) }));
   const sorted = entries
     .filter((entry) => !excludeKeys.has(entry.key))
-    .sort((a, b) => ((b.popularity || 0) - (a.popularity || 0)) || (b.score - a.score) || (b.count - a.count));
+    .sort((a, b) => (b.score - a.score) || (b.count - a.count));
 
   const perArtist = new Map();
   const seenTitles = new Set();
