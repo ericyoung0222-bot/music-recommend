@@ -9,7 +9,7 @@ import { initLayout } from '../layout.js';
 import { $, $$, setText, setState, setDisabled, setBusy } from '../utils/dom.js';
 import { debounce } from '../utils/debounce.js';
 import { searchTracks, getMusicErrorMessage } from '../music-api.js?v=20261203c';
-import { getRecommendations } from '../recommend.js?v=20261203c';
+import { getRecommendations } from '../recommend.js?v=20261205b';
 import { showStatus, clearStatus } from '../components/status.js';
 import { showToast } from '../components/toast.js';
 // ?v=: 폰 브라우저가 고치기 전 파일을 캐시에서 계속 쓰지 않도록 (바꿀 때마다 숫자 갱신)
@@ -410,7 +410,7 @@ async function runRecommend() {
   el.resultsList.replaceChildren();
   setText(el.resultsSection, 'results-summary', '');
   setBusy(el.submit, true);
-  showStatus(el.resultsStatus, { type: 'loading', message: '고른 곡과 비슷한 곡을 찾는 중이에요…' });
+  showStatus(el.resultsStatus, { type: 'loading', message: '고른 가수의 인기곡을 찾는 중이에요…' });
   el.resultsSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
 
   try {
@@ -418,7 +418,7 @@ async function runRecommend() {
     const user = await getUserIfAny(account);
     const excludeKeys = await getExcludeKeys(user, account);
     const {
-      tracks, usedFallback, augmentedSeeds, failedSeeds,
+      tracks, usedFallback, failedSeeds,
     } = await getRecommendations(seeds, { excludeKeys });
 
     if (!tracks.length) {
@@ -431,9 +431,9 @@ async function runRecommend() {
     }
 
     clearStatus(el.resultsStatus);
-    const notes = [`${tracks.length}곡을 추천해요.`];
-    if (usedFallback || augmentedSeeds) {
-      notes.push('비슷한 곡 정보가 적은 곡이 있어서, 그 가수와 비슷한 가수의 인기곡도 함께 담았어요.');
+    const notes = [`${tracks.length}곡을 고른 가수의 인기순으로 추천해요.`];
+    if (usedFallback) {
+      notes.push('인기곡이 적어서, 비슷한 가수의 인기곡도 함께 담았어요.');
     }
     if (failedSeeds) notes.push(`고른 곡 중 ${failedSeeds}곡은 정보를 가져오지 못했어요.`);
     if (excludeKeys.size) notes.push('내가 2점 이하로 평가한 곡은 뺐어요.');
