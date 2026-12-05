@@ -399,16 +399,23 @@
 /* =============== 플레이리스트 카드 (목록 페이지) =============== */
 .playlist-list {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-  gap: var(--space-4);
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: var(--space-2);
+}
+
+.playlist-list__item {
+  min-width: 0;
 }
 
 .playlist-card {
   display: flex;
   flex-direction: column;
+  justify-content: center;
   gap: var(--space-1);
   height: 100%;
-  padding: var(--space-4);
+  min-height: 44px;
+  min-width: 0;
+  padding: var(--space-3);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
   background: var(--color-surface);
@@ -419,17 +426,23 @@
 
 .playlist-card:hover {
   border-color: var(--color-primary);
+  background: var(--color-primary-soft);
   color: var(--color-text);
 }
 
 .playlist-card__name {
   font-weight: var(--font-weight-bold);
-  word-break: break-word;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .playlist-card__meta {
   color: var(--color-text-muted);
   font-size: var(--font-size-sm);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* =============== 칩 (선택한 곡) =============== */
@@ -760,6 +773,7 @@
   background: var(--color-surface);
   color: var(--color-text);
   box-shadow: var(--shadow-lg);
+  overflow: auto;
 }
 
 .modal::backdrop {
@@ -769,8 +783,9 @@
 .modal__panel {
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
-  padding: var(--space-5);
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-4);
 }
 
 .modal__header {
@@ -781,12 +796,19 @@
 }
 
 .modal__title {
+  min-width: 0;
   font-size: var(--font-size-lg);
+  overflow-wrap: anywhere;
+}
+
+.modal__body {
+  min-width: 0;
 }
 
 .modal__close {
-  width: 36px;
-  height: 36px;
+  flex: none;
+  width: 44px;
+  height: 44px;
   border: 0;
   border-radius: var(--radius-pill);
   background: transparent;
@@ -806,16 +828,29 @@
   gap: var(--space-2);
 }
 
+.confirm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.confirm__message {
+  overflow-wrap: anywhere;
+}
+
 /* =============== 플레이리스트 선택 (모달 안) =============== */
 .picker {
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
+  gap: var(--space-3);
+  min-width: 0;
 }
 
 .picker__track {
   color: var(--color-text-muted);
   font-size: var(--font-size-sm);
+  overflow-wrap: anywhere;
   word-break: break-word;
 }
 
@@ -823,16 +858,23 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
-  max-height: 280px;
+  max-height: 240px;
   overflow-y: auto;
+}
+
+.picker__item {
+  min-width: 0;
 }
 
 .picker__button {
   display: flex;
+  align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
   width: 100%;
-  padding: var(--space-3);
+  min-height: 44px;
+  min-width: 0;
+  padding: var(--space-2) var(--space-3);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   background: var(--color-surface);
@@ -847,12 +889,16 @@
 
 .picker__button.is-disabled {
   opacity: 0.5;
+  border-style: dashed;
   cursor: progress;
 }
 
 .picker__name {
+  min-width: 0;
   font-weight: var(--font-weight-bold);
-  word-break: break-word;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .picker__count {
@@ -912,9 +958,10 @@
   flex-direction: column;
   align-items: center;
   gap: var(--space-2);
-  min-width: 168px;
-  max-width: 280px;
-  padding: var(--space-5) var(--space-6);
+  width: min(280px, 100%);
+  max-width: 100%;
+  min-width: 0;
+  padding: var(--space-5) var(--space-4);
   border-radius: var(--radius-lg);
   background: var(--color-hud-bg);
   color: var(--color-surface);
@@ -946,6 +993,12 @@
   font-weight: var(--font-weight-bold);
 }
 
+.added-hud__title,
+.added-hud__name {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
 .added-hud__name {
   margin: 0;
   font-size: var(--font-size-sm);
@@ -964,8 +1017,9 @@
 /* 이미 이 곡이 담긴 플레이리스트 */
 .picker__button.is-added,
 .picker__button.is-added:hover {
-  border-color: var(--color-border);
+  border-color: var(--color-success-strong);
   background: var(--color-surface-alt);
+  box-shadow: inset var(--space-1) 0 0 var(--color-success-strong);
   cursor: default;
 }
 
@@ -996,5 +1050,19 @@
   to {
     opacity: 0;
     transform: scale(0.95);
+  }
+}
+
+@media (max-width: 480px) {
+  .playlist-list {
+    grid-template-columns: 1fr;
+  }
+
+  .hud-region {
+    padding: var(--space-4);
+  }
+
+  .modal__actions .btn {
+    flex: 1;
   }
 }
