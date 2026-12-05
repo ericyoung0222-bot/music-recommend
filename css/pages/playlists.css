@@ -13,3 +13,14 @@
     flex: 1 1 100%;
   }
 }
+
+@media (max-width: 480px) {
+  .create-form {
+    padding: var(--space-3);
+  }
+
+  .create-form .btn {
+    flex: 1 1 100%;
+    min-height: 44px;
+  }
+}
