@@ -1141,6 +1141,11 @@
     width: 100%;
   }
 
+  /* 작은 상태 표시는 버튼이 없을 때 빈 줄이 생기지 않게 (버튼이 있으면 자리가 모자랄 때만 다음 줄로) */
+  .status-slot--compact .status__actions {
+    width: auto;
+  }
+
   .status__actions .btn {
     flex: 1;
     min-height: 44px; /* btn--small이라 휴대폰에서만 손가락 크기로 키움 */
