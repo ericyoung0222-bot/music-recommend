@@ -1,18 +1,27 @@
 /* 플레이리스트 상세 페이지(playlist.html) 전용 스타일 — 변수만 사용 */
 
 .back-link {
-  display: inline-block;
-  margin-bottom: var(--space-4);
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-bottom: var(--space-3);
   font-size: var(--font-size-sm);
+  text-decoration: none;
+}
+
+.back-link:hover {
+  text-decoration: underline;
 }
 
 .playlist-header {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: var(--space-2);
+  min-width: 0;
 }
 
 .playlist-header .page-header__title {
+  overflow-wrap: anywhere;
   word-break: break-word;
 }
 
@@ -23,8 +32,31 @@
 }
 
 .rename-form {
-  padding: var(--space-4);
+  padding: var(--space-3);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
-  background: var(--color-surface);
+  background: var(--color-surface-alt);
+}
+
+.playlist-header ~ section .card-grid {
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: var(--space-3);
+}
+
+.playlist-header ~ section .card {
+  min-width: 0;
+}
+
+@media (max-width: 480px) {
+  .playlist-header__actions .btn {
+    flex: 1;
+  }
+
+  .rename-form .btn {
+    flex: 1;
+  }
+
+  .playlist-header ~ section .card-grid {
+    grid-template-columns: 1fr;
+  }
 }
