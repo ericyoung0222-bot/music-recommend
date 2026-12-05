@@ -38,8 +38,8 @@
   background: var(--color-surface-alt);
 }
 
+/* 칸 너비는 공통 카드 목록(220px 이상)을 그대로 씀: 더 좁히면 별점 버튼(36px × 5)이 줄어듦 */
 .playlist-header ~ section .card-grid {
-  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
   gap: var(--space-3);
 }
 
@@ -48,38 +48,15 @@
 }
 
 @media (max-width: 480px) {
-  .playlist-header__actions .btn {
-    flex: 1;
-  }
-
-  .rename-form .btn {
-    flex: 1;
-  }
-
-  .playlist-header ~ section .card-grid {
-    grid-template-columns: 1fr;
-  }
-}
-
-@media (max-width: 480px) {
-  .playlist-header {
-    min-width: 0;
-    gap: var(--space-2);
-  }
-
-  .back-link {
-    display: inline-flex;
-    align-items: center;
-    min-height: 44px;
-  }
-
+  /* btn--small이라 휴대폰에서만 손가락 크기로 키움 */
   .playlist-header__actions .btn,
   .rename-form .btn {
     flex: 1;
     min-height: 44px;
   }
 
-  .playlist-header ~ section .card-grid {
-    grid-template-columns: 1fr;
+  /* 입력창은 한 줄을 다 쓰고, 저장·취소 버튼은 다음 줄에 반씩 */
+  .rename-form .field {
+    flex-basis: 100%;
   }
 }

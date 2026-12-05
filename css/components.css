@@ -430,11 +430,10 @@
   color: var(--color-text);
 }
 
+/* 이름은 줄여 쓰지 않고 줄바꿈: 비슷한 이름(최대 50자)도 끝까지 구분되게 */
 .playlist-card__name {
   font-weight: var(--font-weight-bold);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .playlist-card__meta {
@@ -730,6 +729,7 @@
 /* 작은 상태 표시: 자리요소에 status-slot--compact를 붙이면 작게 보임 (검색창 아래, 모달 안 등) */
 .status-slot--compact .status {
   flex-direction: row;
+  flex-wrap: wrap; /* 좁은 화면에서는 버튼이 다음 줄로 내려감 */
   align-items: center;
   justify-content: flex-start;
   gap: var(--space-2);
@@ -751,12 +751,10 @@
   font-size: var(--font-size-sm);
 }
 
+/* 안내 문구는 끝까지 읽혀야 해서 말줄임 대신 줄바꿈 */
 .status-slot--compact .status__message {
-  flex: 1;
+  flex: 1 1 12em;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
   font-size: var(--font-size-sm);
 }
 
@@ -960,9 +958,7 @@
 .picker__name {
   min-width: 0;
   font-weight: var(--font-weight-bold);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .picker__count {
@@ -1135,51 +1131,13 @@
     grid-template-columns: 1fr;
   }
 
-  .playlist-card {
-    min-width: 0;
-  }
-
-  .playlist-card__name,
-  .playlist-card__meta {
-    overflow-wrap: anywhere;
-  }
-
   .status__actions {
     width: 100%;
   }
 
   .status__actions .btn {
     flex: 1;
-    min-height: 44px;
-  }
-
-  .modal {
-    max-width: 100%;
-    overflow: auto;
-  }
-
-  .modal__panel,
-  .modal__title,
-  .picker,
-  .picker__button {
-    min-width: 0;
-  }
-
-  .modal__title,
-  .picker__track,
-  .picker__name {
-    overflow-wrap: anywhere;
-  }
-
-  .modal__close {
-    flex: none;
-    width: 44px;
-    height: 44px;
-  }
-
-  .modal__actions .btn,
-  .picker__button {
-    min-height: 44px;
+    min-height: 44px; /* btn--small이라 휴대폰에서만 손가락 크기로 키움 */
   }
 
   .modal__actions .btn {
@@ -1188,17 +1146,5 @@
 
   .hud-region {
     padding: var(--space-4);
-  }
-
-  .added-hud {
-    width: min(280px, 100%);
-    max-width: 100%;
-    min-width: 0;
-  }
-
-  .added-hud__title,
-  .added-hud__name {
-    max-width: 100%;
-    overflow-wrap: anywhere;
   }
 }
