@@ -318,8 +318,12 @@
 /* =============== 카드 (곡 카드) =============== */
 .card-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-  gap: var(--space-4);
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: var(--space-3);
+}
+
+.card-grid__item {
+  min-width: 0;
 }
 
 .card {
@@ -436,13 +440,14 @@
 .chip-list {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-2);
+  gap: var(--space-1);
 }
 
 .chip {
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
+  min-width: 0;
   max-width: 100%;
   padding: var(--space-1) var(--space-1) var(--space-1) var(--space-3);
   border-radius: var(--radius-pill);
@@ -451,6 +456,7 @@
 }
 
 .chip__label {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -458,8 +464,8 @@
 
 .chip__remove {
   flex: none;
-  width: 28px;
-  height: 28px;
+  width: 36px;
+  height: 36px;
   border: 0;
   border-radius: var(--radius-pill);
   background: transparent;
@@ -477,6 +483,10 @@
 
 .search-box__input-wrap {
   position: relative;
+}
+
+.search-box__input-wrap .input {
+  padding-right: var(--space-6);
 }
 
 /* 검색 중일 때 입력창 오른쪽에 도는 표시 */
@@ -500,7 +510,8 @@
   left: 0;
   right: 0;
   z-index: 5;
-  max-height: 360px;
+  max-height: 280px;
+  overflow-x: hidden;
   overflow-y: auto;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
@@ -511,15 +522,23 @@
 .suggestion {
   display: flex;
   align-items: center;
-  gap: var(--space-3);
+  gap: var(--space-2);
+  min-width: 0;
   min-height: 44px; /* 기능용: 손가락으로 누르기 쉬운 최소 높이 (줄이지 마세요) */
   padding: var(--space-2) var(--space-3);
   cursor: pointer;
 }
 
-/* 마우스를 올렸거나 키보드 화살표로 고른 후보 */
-.suggestion:hover,
+.suggestion:hover {
+  background: var(--color-surface-alt);
+}
+
 .suggestion.is-active {
+  background: var(--color-primary-soft);
+  box-shadow: inset var(--space-1) 0 0 var(--color-primary);
+}
+
+.suggestion.is-active:hover {
   background: var(--color-primary-soft);
 }
 
